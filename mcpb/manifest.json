@@ -3,7 +3,7 @@
   "manifest_version": "0.4",
   "name": "aivy-mcp",
   "display_name": "Aivy Energy",
-  "version": "0.11.5",
+  "version": "0.12.0",
   "description": "Read and control your own solar + battery system: Sungrow, Sigenergy, FoxESS, AlphaESS, SolaX.",
   "long_description": "Ask Claude what your battery is doing, what Amber Electric prices look like, when to sell tonight, and let it set the energy mode or an alert. Sign up or sign in from the chat; the key stays on this computer. Works with every brand Aivy runs. Manual (forced) modes set here are time-boxed and hand back automatically; the engine's SOC floor and export limits cannot be overridden.",
   "author": {
@@ -137,6 +137,26 @@
     {
       "name": "set_energy_mode",
       "description": "CHANGES THE SITE (control scope). Confirm with the user before calling."
+    },
+    {
+      "name": "get_home_energy_guide",
+      "description": "The guide to running a connected home's battery for the lowest electricity cost, for households. Read it once before check_bill, find_retail_plan, set_home_profile or plan_home_energy."
+    },
+    {
+      "name": "find_retail_plan",
+      "description": "Find the published electricity plan a household's bill names, to settle what a bill does not print: the hours of each rate and the clock they run on. Australia only: every retailer's plans on sale, fr"
+    },
+    {
+      "name": "check_bill",
+      "description": "Prove a household tariff against the owner's own bill: the bill is recomputed from the tariff and its own printed quantities, and every printed rate, quantity and amount, and the total, must come out "
+    },
+    {
+      "name": "set_home_profile",
+      "description": "What is remembered about a home between conversations, for plan_home_energy: its tariff, the suburb's position, the backup reserve, days away or with guests, optional solar and battery figures."
+    },
+    {
+      "name": "plan_home_energy",
+      "description": "Plan a home's battery for the next 24 to 72 hours on the owner's own tariff, from the home's usual use at each time of day, the weather forecast for its solar panels and the battery's charge now. Calc"
     }
   ],
   "tools_generated": false,
