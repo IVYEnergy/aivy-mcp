@@ -1,0 +1,29 @@
+{
+ "copied_from": "electricity-tariff-assistant (scripts/tariffkit and data/au)",
+ "copied_on": "2026-11-23",
+ "note": "Do not edit these files here: change them in the tariff project and run scripts/vendor_tariffkit.py again.",
+ "files": {
+  "home_energy/data/au/distributors.json": "0a4b33f94c7e99fce357acd37843b7e68e5745e0257099c82a19ff41276a3a32",
+  "home_energy/data/au/postcodes.json": "ccc26ced84aa4198d8cd4b013754cfce531e79466738f4673486a0fbb8a20afd",
+  "home_energy/data/au/public_holidays.json": "7203e453411c6238e898496ba366a8e9eaa98d7a7bea59499b35d185fec676eb",
+  "home_energy/data/au/retailers.json": "4f485b758e9d9d52b6221a8ade0757835c87bce2df4483ec604e3b6421b71d6c",
+  "tariffkit/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "tariffkit/bill_check.py": "679ef962812bbf99dd7b656f008229ffac92707cf7b0bb4a91d8fdbf383e44b4",
+  "tariffkit/bill_clock.py": "47eb0f8ff654086c754e07fb3423a56a20c8f0c2297d129aded0e72111b9014a",
+  "tariffkit/bill_figures.py": "89dfa1927a00dafbd4e7c75588fa4f9d0ca5693b1f13a46c550509887f09f952",
+  "tariffkit/bill_lines.py": "2dc0072ee1ed117d193d91765032dbc7e881cd4895a9874ffe9cfcd813d1f3f4",
+  "tariffkit/calc.py": "a0e6ec9bb758b2b82bb74de51e003b72a8e5e79ecd9c7a808863687f0081743a",
+  "tariffkit/cdr_client.py": "28e3e915a91e3930fc84859b8daffe1a19b119050534b0acb292f712b741f829",
+  "tariffkit/cdr_plans.py": "a9cc3e62834cfb197310b73f682e6bb6e17ee60eadd15adc97b323442cfc4f18",
+  "tariffkit/model.py": "bd30e13c6a7938df396e4245afcd104851326e1c1ca7f63ef4a729ccea143e02",
+  "tariffkit/plan_inputs.py": "2608754d871fd6e3007e6982a7607a51783e74d3ff0046b789b10cc36b262813",
+  "tariffkit/plan_model.py": "99dd97c673acf3fdc23a922655b3f00581d5fb9623029238e5292866661df4d4",
+  "tariffkit/plan_prices.py": "205ee40ced7fd7e5c22c0995c7ca34006a9447b59045bfe6846e94ea5f43eaf3",
+  "tariffkit/plan_report.py": "ce45f742587fc7227144c5f9fe524aa0b829e2a2852f3b0344eaee4adeee54c6",
+  "tariffkit/plan_solver.py": "10b9b26043c3f01cb1680e118b922bdcf53d247022df8752198418683641eedb",
+  "tariffkit/planner.py": "4bc3d50e6f91415b019571cbaf44e1f24675f76c3f361f55bc6f6836e0778b43",
+  "tariffkit/quantities.py": "6ea503acf850877d7558519aa1e79b4778e813cd982a293dd57dc781309d53a9",
+  "tariffkit/store.py": "c4da1558d1b43ac00b299a8d24229f7b1f303ee519599cd401796b5a772e4d1a",
+  "tariffkit/usage.py": "f4e45309d0851cc9aae0d40997daaac965ab10af38d7f3fe7bb8baf37e60f7b1"
+ }
+}

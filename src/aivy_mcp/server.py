@@ -34,8 +34,8 @@ try:  # mcp 2.x
 except ModuleNotFoundError:  # mcp 1.x
     from mcp.server.fastmcp import FastMCP as _Server
 
-from aivy_mcp import __version__
-from aivy_mcp.client import NO_KEY_MESSAGE, AivyClient, AivyError, save_key
+from aivy_mcp import __version__, home_tools
+from aivy_mcp.client import NO_KEY_MESSAGE, VISITOR_NOTE, AivyClient, AivyError, save_key
 from aivy_mcp.ui import UI_URIS, UI_URIS_BY_NAME, render_template, server_icons
 
 # Cards in chat (MCP Apps, io.modelcontextprotocol/ui; ChatGPT reads the
@@ -87,6 +87,7 @@ _HINTS: dict[str, tuple[str, bool, bool, bool, bool]] = {
     "get_energy_mode":        ("Energy mode",               True,  False, True,  False),
     "set_energy_mode":        ("Set energy mode",           False, True,  False, True),
     "plan_discharge":         ("Discharge plan",            True,  False, True,  True),
+    **home_tools.HINTS,  # the household energy tools keep their rows beside their code (home_tools.py)
 }
 
 
@@ -143,6 +144,14 @@ Scope = Annotated[Literal["read", "control"], Field(description=(
     "the person asked for it."))]
 
 
+# Said only where the household energy tools exist: they run on the user's own computer, so an export of this
+# server for a hosted assistant (sdk/aivy-chatgpt) leaves the tools and this sentence out.
+HOME_ENERGY_NOTE = (
+        "Once a home's own system is connected, ask for the owner's latest electricity bill and call "
+        "get_home_energy_guide: it leads from the bill to a plan for the battery over the next days on the owner's "
+        "own tariff, and to a scheduled review that speaks up when the plan should change. "
+)
+
 _INSTRUCTIONS = (
         "Tools for the user's own solar + battery system through the Aivy platform (Ivy Energy, Australia). "
         "Call list_sites first; every other tool takes one of its site ids (vendor:station_id). "
@@ -153,8 +162,10 @@ _INSTRUCTIONS = (
         "Sites named sandbox:... are shared demo data: readable by every key; energy-mode and Ai+ changes on them are "
         "kept for the user's account only (demo: true, nothing reaches hardware), so they are the place to try writes. "
         "No site yet? list_vendors then connect_site links the user's own system. "
-        "No key yet (tools answer 'No Aivy API key')? register_account + verify_registration creates an account "
-        "and key from the chat; sign_in does the same for an existing account. "
+        + HOME_ENERGY_NOTE +
+        "No key yet? list_sites, list_vendors and the reads on demo sites still answer (list_sites says "
+        "`has_key` false); the user's own system needs an account: register_account + verify_registration creates "
+        "one with a key from the chat, sign_in does the same for an existing account. "
         "Call get_agent_guide once at the start of a conversation: it is the playbook (which tools answer "
         "which questions, when to confirm, how to report) and takes precedence over guesses."
 )
@@ -295,7 +306,7 @@ PLAYBOOK = (Path(__file__).parent / "playbook.md").read_text(encoding="utf-8")
 async def get_agent_guide() -> str:
     """The Aivy agent playbook: which tools answer which questions, the rules for writes (confirm first, forced
     mode is time-boxed, never guess numbers, do not poll), the step-by-step workflows (status, diagnosis, prices,
-    earnings, selling tonight, keeping a reserve, charging now, connecting a system, Ai+ tuning) and what each
+    earnings, selling tonight, keeping a reserve, charging now, connecting a system, Ai+ tuning, the home energy plan) and what each
     error code means. Read it once at the start of a conversation. When a newer aivy-mcp is released, a short
     update note follows the playbook."""
     from aivy_mcp.update import update_notice
@@ -313,10 +324,15 @@ async def list_sites() -> dict[str, Any]:
     headline power in W. `account`: who the key belongs to, its `scope` (read, or control = may change settings)
     and `email_alerts` (whether alert emails can reach the account's verified address).
 
-    Without a key it says so (`has_key` false): register_account (new) or sign_in (existing account) then sets
-    one up from the chat."""
+    Without a key it still answers: the shared demo sites, with `has_key` false and no `account`. They can be read
+    (status, history, earnings, prices) and nothing more; the user's own system needs an account, which
+    register_account (new) or sign_in (existing) sets up from the chat with a key."""
     if not _c().has_key:
-        return {"error": NO_KEY_MESSAGE, "has_key": False}
+        out = await _data(_c().sites())
+        if "error" not in out:
+            out["has_key"] = False
+            out["note"] = VISITOR_NOTE
+        return out
     out, account = await asyncio.gather(_data(_c().sites()), _data(_c().me()))
     if "error" in out:
         return out
@@ -419,18 +435,27 @@ async def list_vendors() -> dict[str, Any]:
 @_tool(meta={"openai/widgetAccessible": True})
 async def connect_site(
     vendor: Annotated[str, Field(description="Vendor id from list_vendors, e.g. sungrow.")],
-    sn: Annotated[str | None, Field(description="Device / inverter serial number, for serial-number vendors.")] = None,
+    sn: Annotated[str | None, Field(description=(
+        "Device / inverter serial number, for serial-number vendors. Sungrow: the hybrid inverter's S/N from the "
+        "iSolarCloud app (starts with A, 11 characters), not the communication module's (B...) or a battery's "
+        "(S...)."))] = None,
     nmi: Annotated[str | None, Field(description=(
-        "National Metering Identifier, from the electricity bill; Sungrow and FoxESS need it with sn."))] = None,
+        "National Metering Identifier, from the electricity bill, 10 or 11 characters; Sungrow and FoxESS need it "
+        "with sn."))] = None,
     system_id: Annotated[str | None, Field(description="Sigenergy system id.")] = None,
     region: Annotated[Literal["AU", "EU", "SG"], Field(description="AlphaESS portal region.")] = "AU",
 ) -> str:
     """CHANGES THE ACCOUNT (control scope). Confirm with the user before calling.
 
     Link the user's system to their Aivy account. Serial-number vendors (Sungrow and FoxESS need sn + nmi,
-    Sigenergy needs system_id, most others sn) return `connected` site ids. OAuth vendors (AlphaESS, SolaX)
-    return an `authorize_url`: give it to the user to open in a browser and approve; the site then appears in
-    list_sites within a minute. Demo sites need no connecting."""
+    Sigenergy needs system_id, most others sn) return a `status` and the `connected` site ids. `connected` and
+    `already_connected` mean the site is on the account. `pending` means the vendor accepted but the system is
+    not visible yet: nothing is connected, call again with the same details in a minute. `contested` means it
+    belongs to another account; `needs_approval` means it is on the platform's account but assigned to nobody, and
+    support assigns it after checking the NMI. Say the system is connected only when `connected` lists its site; a `warning`
+    says why nothing was. OAuth vendors (AlphaESS, SolaX) return an `authorize_url`: give it to the user to
+    open in a browser and approve; the site then appears in list_sites within a minute. Demo sites need no
+    connecting."""
     body: dict[str, Any] = {"vendor": vendor, "region": region}
     for key, value in (("sn", sn), ("nmi", nmi), ("system_id", system_id)):
         if value:
@@ -442,8 +467,10 @@ async def connect_site(
 async def disconnect_site(site_id: SiteId) -> str:
     """CHANGES THE ACCOUNT (control scope). Confirm with the user before calling.
 
-    Remove a site from the user's account. The vendor-side link and history are left alone; the account just
-    stops seeing it. Demo sites cannot be removed."""
+    Remove a site from the user's account, the same as the app's Remove button. Their alert rules for it go;
+    history stays. If nobody else uses the site, its strategy stops and the inverter runs itself again (SolaX:
+    the device is also released so it can be connected again). A `warning` in the reply means the vendor did
+    not confirm: tell the user. Demo sites cannot be removed."""
     return await _run(_c().disconnect_site(site_id))
 
 
@@ -865,6 +892,13 @@ def _server_kwargs() -> dict[str, Any]:
         except Exception:  # noqa: BLE001 — older types module
             pass
     return {k: v for k, v in wanted.items() if k in accepted}
+
+
+# ── household energy: the owner's tariff from a bill, and a plan for the next days (home_tools.py) ──
+
+home_tools.use_client(_c)
+for _home_tool in home_tools.TOOLS:
+    _tool()(_home_tool)
 
 
 mcp = _Server("aivy", **_server_kwargs())

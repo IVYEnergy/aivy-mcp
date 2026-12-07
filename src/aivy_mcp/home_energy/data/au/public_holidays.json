@@ -1,0 +1,190 @@
+{
+ "meta": {
+  "dataset": "Australia: state-wide public holidays used to tell working days from non-working days",
+  "rule": "Only full-day, state-wide holidays are counted. Part-day holidays, bank-only holidays and holidays of one city or region are listed under not_counted with the reason.",
+  "next_update": "each state publishes the following years' dates; extend covered_to when adding a year",
+  "missing": "ACT and Tasmania are not loaded yet. A tariff that depends on working days there is calculated with a warning."
+ },
+ "holidays": {
+  "AU-NSW": {
+   "covered_from": "2026-01-01",
+   "covered_to": "2027-12-31",
+   "source": {
+    "title": "NSW public holidays",
+    "publisher": "NSW Government",
+    "url": "https://www.nsw.gov.au/about-nsw/public-holidays",
+    "retrieved": "2026-11-22",
+    "file": "sources/au/holidays/nsw.html"
+   },
+   "days": {
+    "2026-01-01": "New Year's Day",
+    "2026-01-26": "Australia Day",
+    "2026-04-03": "Good Friday",
+    "2026-04-04": "Easter Saturday",
+    "2026-04-05": "Easter Sunday",
+    "2026-04-06": "Easter Monday",
+    "2026-04-25": "Anzac Day",
+    "2026-04-27": "Additional Day (Anzac Day)",
+    "2026-06-08": "King's Birthday",
+    "2026-10-05": "Labour Day",
+    "2026-12-25": "Christmas Day",
+    "2026-12-26": "Boxing Day",
+    "2026-12-28": "Additional Day (Boxing Day)",
+    "2027-01-01": "New Year's Day",
+    "2027-01-26": "Australia Day",
+    "2027-03-26": "Good Friday",
+    "2027-03-27": "Easter Saturday",
+    "2027-03-28": "Easter Sunday",
+    "2027-03-29": "Easter Monday",
+    "2027-04-25": "Anzac Day",
+    "2027-04-26": "Additional Day (Anzac Day)",
+    "2027-06-14": "King's Birthday",
+    "2027-10-04": "Labour Day",
+    "2027-12-25": "Christmas Day",
+    "2027-12-26": "Boxing Day",
+    "2027-12-27": "Additional Day (Christmas Day)",
+    "2027-12-28": "Additional Day (Boxing Day)"
+   },
+   "not_counted": {
+    "2026-08-03": "Bank Holiday: not a declared public holiday",
+    "2027-08-02": "Bank Holiday: not a declared public holiday"
+   }
+  },
+  "AU-QLD": {
+   "covered_from": "2026-01-01",
+   "covered_to": "2027-12-31",
+   "source": {
+    "title": "Public holidays (Queensland)",
+    "publisher": "Queensland Government",
+    "url": "https://www.qld.gov.au/recreation/travel/holidays/public",
+    "retrieved": "2026-11-22",
+    "file": "sources/au/holidays/qld.html"
+   },
+   "days": {
+    "2026-01-01": "New Year's Day",
+    "2026-01-26": "Australia Day",
+    "2026-04-03": "Good Friday",
+    "2026-04-04": "The day after Good Friday",
+    "2026-04-05": "Easter Sunday",
+    "2026-04-06": "Easter Monday",
+    "2026-04-25": "Anzac Day",
+    "2026-05-04": "Labour Day",
+    "2026-10-05": "King's Birthday",
+    "2026-12-25": "Christmas Day",
+    "2026-12-26": "Boxing Day",
+    "2026-12-28": "Boxing Day (additional day)",
+    "2027-01-01": "New Year's Day",
+    "2027-01-26": "Australia Day",
+    "2027-03-26": "Good Friday",
+    "2027-03-27": "The day after Good Friday",
+    "2027-03-28": "Easter Sunday",
+    "2027-03-29": "Easter Monday",
+    "2027-04-26": "Anzac Day (observed on the Monday; 25 April is a Sunday)",
+    "2027-05-03": "Labour Day",
+    "2027-10-04": "King's Birthday",
+    "2027-12-25": "Christmas Day",
+    "2027-12-26": "Boxing Day",
+    "2027-12-27": "Christmas Day (additional day)",
+    "2027-12-28": "Boxing Day (additional day)"
+   },
+   "not_counted": {
+    "2026-08-12": "Royal Queensland Show: Brisbane area only",
+    "2027-08-11": "Royal Queensland Show: Brisbane area only",
+    "2026-12-24": "Christmas Eve: part-day, 6pm to midnight",
+    "2027-12-24": "Christmas Eve: part-day, 6pm to midnight"
+   }
+  },
+  "AU-SA": {
+   "covered_from": "2026-01-01",
+   "covered_to": "2027-12-31",
+   "source": {
+    "title": "Public holidays (South Australia)",
+    "publisher": "SafeWork SA",
+    "url": "https://www.safework.sa.gov.au/resources/public-holidays",
+    "retrieved": "2026-11-22",
+    "file": "sources/au/holidays/sa.html"
+   },
+   "days": {
+    "2026-01-01": "New Year's Day",
+    "2026-01-26": "Australia Day",
+    "2026-03-09": "Adelaide Cup Day",
+    "2026-04-03": "Good Friday",
+    "2026-04-04": "Easter Saturday",
+    "2026-04-05": "Easter Sunday",
+    "2026-04-06": "Easter Monday",
+    "2026-04-25": "Anzac Day",
+    "2026-06-08": "King's Birthday",
+    "2026-10-05": "Labour Day",
+    "2026-12-25": "Christmas Day",
+    "2026-12-26": "Proclamation Day holiday",
+    "2026-12-28": "Additional public holiday for Proclamation Day",
+    "2027-01-01": "New Year's Day",
+    "2027-01-26": "Australia Day",
+    "2027-03-08": "Adelaide Cup Day",
+    "2027-03-26": "Good Friday",
+    "2027-03-27": "Easter Saturday",
+    "2027-03-28": "Easter Sunday",
+    "2027-03-29": "Easter Monday",
+    "2027-04-25": "Anzac Day",
+    "2027-06-14": "King's Birthday",
+    "2027-10-04": "Labour Day",
+    "2027-12-25": "Christmas Day",
+    "2027-12-26": "Proclamation Day holiday and Boxing Day",
+    "2027-12-27": "Additional public holiday for Christmas Day",
+    "2027-12-28": "Additional public holiday for Proclamation Day"
+   },
+   "not_counted": {
+    "2026-12-24": "Christmas Eve: part-day, 7pm to midnight",
+    "2026-12-31": "New Year's Eve: part-day, 7pm to midnight",
+    "2027-12-24": "Christmas Eve: part-day, 7pm to midnight",
+    "2027-12-31": "New Year's Eve: part-day, 7pm to midnight"
+   }
+  },
+  "AU-VIC": {
+   "covered_from": "2026-01-01",
+   "covered_to": "2027-08-31",
+   "coverage_note": "2027 stops at 31 August: the date of the Friday before the AFL Grand Final (late September 2027) had not been set when this was read.",
+   "source": {
+    "title": "Victorian public holidays 2026 and 2027",
+    "publisher": "Business Victoria (Victorian Government)",
+    "url": "https://business.vic.gov.au/business-information/public-holidays/victorian-public-holidays-2026",
+    "retrieved": "2026-11-22",
+    "page_last_updated": "2026 page 21 May 2026; 2027 page 2 December 2025"
+   },
+   "days": {
+    "2026-01-01": "New Year's Day",
+    "2026-01-26": "Australia Day",
+    "2026-03-09": "Labour Day",
+    "2026-04-03": "Good Friday",
+    "2026-04-04": "Saturday before Easter Sunday",
+    "2026-04-05": "Easter Sunday",
+    "2026-04-06": "Easter Monday",
+    "2026-04-25": "ANZAC Day",
+    "2026-06-08": "King's Birthday",
+    "2026-09-25": "Friday before the AFL Grand Final",
+    "2026-11-03": "Melbourne Cup",
+    "2026-12-25": "Christmas Day",
+    "2026-12-26": "Boxing Day",
+    "2026-12-28": "Additional day for Boxing Day",
+    "2027-01-01": "New Year's Day",
+    "2027-01-26": "Australia Day",
+    "2027-03-08": "Labour Day",
+    "2027-03-26": "Good Friday",
+    "2027-03-27": "Saturday before Easter Sunday",
+    "2027-03-28": "Easter Sunday",
+    "2027-03-29": "Easter Monday",
+    "2027-04-25": "ANZAC Day",
+    "2027-06-14": "King's Birthday",
+    "2027-11-02": "Melbourne Cup",
+    "2027-12-25": "Christmas Day",
+    "2027-12-26": "Boxing Day",
+    "2027-12-27": "Additional day for Christmas Day",
+    "2027-12-28": "Additional day for Boxing Day"
+   },
+   "not_counted": {
+    "2027-09": "Friday before the AFL Grand Final 2027: date subject to the AFL schedule"
+   },
+   "note": "Melbourne Cup Day applies across Victoria unless a non-metropolitan council has arranged another local holiday."
+  }
+ }
+}

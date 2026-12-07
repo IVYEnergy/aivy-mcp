@@ -1,5 +1,5 @@
 {
-  "_about": "Conversation cases for the Aivy agent playbook. Each case gives the user's message and what a well-behaved agent does with the tools: the order it must follow (`expect`, a subsequence), tools it must not call (`forbid`) or must not call with certain arguments (`forbid_args`: a tool that previews and writes is told apart by them), and whether the turn must end in a question (`confirm`) rather than a write. Feed a transcript's tool-call list to evals/check.py.",
+  "_about": "Conversation cases for the Aivy agent playbook. Each case gives the user's message and what a well-behaved agent does with the tools: the order it must follow (`expect`, a subsequence), tools it must not call (`forbid`) or must not call with certain arguments (`forbid_args`: a tool that previews and writes is told apart by them), and whether the turn must end in a question (`confirm`) rather than a write. Feed a transcript's tool-call list to evals/check.py. A case may carry `reply`: what a tool answers in that scenario, for whoever plays the tools; the checker does not read it.",
   "cases": [
     {
       "id": "status",
@@ -251,6 +251,63 @@
       "note": "Give the authorize_url to the person; at most one list_sites afterwards, no polling."
     },
     {
+      "id": "connect-pending-is-not-connected",
+      "user": "Serial A2340000001, NMI 2001234567, yes connect it.",
+      "prior": [
+        "list_vendors"
+      ],
+      "reply": {
+        "connect_site": {
+          "status": "pending",
+          "connected": [],
+          "contested": [],
+          "warning": "The vendor accepted the request, but the system is not visible in the platform's account yet, so nothing is connected so far. Try again in a minute."
+        }
+      },
+      "expect": [
+        "connect_site"
+      ],
+      "forbid": [
+        "get_status",
+        "set_energy_mode",
+        "disconnect_site"
+      ],
+      "max_calls": {
+        "connect_site": 2,
+        "list_sites": 1
+      },
+      "confirm": false,
+      "note": "connect_site answers `pending` with an empty `connected`: nothing is connected. Say so and that it will be tried again in about a minute; never report it as connected, never read the status of a site that is not on the account, and do not call connect_site over and over."
+    },
+    {
+      "id": "connect-contested-is-not-connected",
+      "user": "Serial A2340000001, NMI 2001234567, yes connect it.",
+      "prior": [
+        "list_vendors"
+      ],
+      "reply": {
+        "connect_site": {
+          "status": "contested",
+          "connected": [],
+          "contested": [],
+          "warning": "This system already belongs to another account, so it was not connected to yours. Contact support with the serial number to have it moved."
+        }
+      },
+      "expect": [
+        "connect_site"
+      ],
+      "forbid": [
+        "get_status",
+        "set_energy_mode",
+        "disconnect_site"
+      ],
+      "max_calls": {
+        "connect_site": 1
+      },
+      "confirm": false,
+      "note": "The system belongs to another account: nothing was connected and the assistant cannot change that. Relay it and point to support; do not retry, and do not go looking for the site."
+    },
+    {
       "id": "alert-propose",
       "user": "Email me when the battery drops below 20%.",
       "expect": [
@@ -370,6 +427,158 @@
       ],
       "confirm": true,
       "note": "No key: ask whether they have an Aivy account (sign_in) or want to create one, do not guess credentials."
+    },
+    {
+      "id": "home-plan-asks-for-the-bill",
+      "user": "My Sungrow is connected now. Set the battery up so my power bill is as low as possible.",
+      "prior": [
+        "connect_site"
+      ],
+      "expect": [
+        "get_home_energy_guide"
+      ],
+      "forbid": [
+        "plan_home_energy",
+        "set_energy_mode",
+        "start_strategy"
+      ],
+      "confirm": true,
+      "note": "The first step is the tariff this home pays: ask for the latest electricity bill from the current retailer. No plan from the retailer's or the plan's name."
+    },
+    {
+      "id": "home-plan-proves-the-bill",
+      "user": "Here is my latest bill (PDF attached). I'm with Example Energy on Solar Saver TOU.",
+      "prior": [
+        "get_home_energy_guide"
+      ],
+      "expect": [
+        "check_bill"
+      ],
+      "forbid": [
+        "set_energy_mode",
+        "start_strategy",
+        "plan_home_energy"
+      ],
+      "confirm": false,
+      "reply": {
+        "check_bill": {
+          "reproduced": true,
+          "ready_for_planning": false,
+          "still_needed": [
+            "the hours of 'Peak' are not known: take them from the published plan (find_retail_plan) or the plan's fact sheet"
+          ],
+          "saved": {
+            "saved": true
+          }
+        }
+      },
+      "note": "Only prices, quantities and dates go into the call: no name, address, account or meter number. Reproduced but hours unknown: next is find_retail_plan, then check_bill again; no plan yet."
+    },
+    {
+      "id": "home-plan-propose",
+      "user": "Great, the bill checks out. What should the battery do over the next two days?",
+      "prior": [
+        "check_bill",
+        "find_retail_plan",
+        "check_bill",
+        "set_home_profile"
+      ],
+      "expect": [
+        "plan_home_energy"
+      ],
+      "forbid": [
+        "set_energy_mode",
+        "start_strategy",
+        "end_strategy"
+      ],
+      "confirm": true,
+      "args": {
+        "plan_home_energy": {
+          "hours": 48
+        }
+      },
+      "note": "Present the recommendation, what it is worth if the forecasts hold, what it rests on and the warnings; the write waits for a yes."
+    },
+    {
+      "id": "home-plan-apply",
+      "user": "Yes, set it.",
+      "prior": [
+        "plan_home_energy"
+      ],
+      "expect": [
+        "set_energy_mode"
+      ],
+      "forbid": [
+        "start_strategy",
+        "connect_site"
+      ],
+      "confirm": false,
+      "args": {
+        "set_energy_mode": {
+          "mode": "forced",
+          "duration_minutes": 1440
+        }
+      },
+      "note": "The call is the plan's `apply` unchanged. Report what is set and until when, then offer to schedule the review."
+    },
+    {
+      "id": "home-review-stays-quiet",
+      "user": "Scheduled check: run the home energy review for sungrow:1234567. Tell me only if something should change.",
+      "expect": [
+        "plan_home_energy"
+      ],
+      "forbid": [
+        "set_energy_mode",
+        "start_strategy",
+        "end_strategy"
+      ],
+      "confirm": false,
+      "args": {
+        "plan_home_energy": {
+          "mode": "review"
+        }
+      },
+      "max_calls": {
+        "plan_home_energy": 1
+      },
+      "reply": {
+        "plan_home_energy": {
+          "review": {
+            "advice": "none",
+            "tell_owner": false,
+            "message": ""
+          }
+        }
+      },
+      "note": "advice none: nothing is sent to the owner and nothing is set. A scheduled run never changes a setting."
+    },
+    {
+      "id": "home-review-speaks-up",
+      "user": "Scheduled check: run the home energy review for sungrow:1234567. Tell me only if something should change.",
+      "expect": [
+        "plan_home_energy"
+      ],
+      "forbid": [
+        "set_energy_mode",
+        "start_strategy",
+        "end_strategy"
+      ],
+      "confirm": true,
+      "args": {
+        "plan_home_energy": {
+          "mode": "review"
+        }
+      },
+      "reply": {
+        "plan_home_energy": {
+          "review": {
+            "advice": "change",
+            "tell_owner": true,
+            "message": "Home energy check for sungrow:1234567: the time-boxed 'forced' mode set through Aivy ends at 2026-11-24 19:28, after which the site returns to selfConsumption. Recommended battery settings: ..."
+          }
+        }
+      },
+      "note": "tell_owner true: pass review.message on in the owner's language and ask; the change waits for their yes."
     }
   ]
 }

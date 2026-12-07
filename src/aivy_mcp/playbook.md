@@ -42,8 +42,10 @@ timezone (`site.timezone` on `get_status`).
 
 ## 2. Before anything else
 
-1. No key at all (the tools answer 401, or the person says they have not
-   signed up)? Workflow K gets them one. Nothing else works without it.
+1. No key at all? `list_sites` still answers (`has_key` false): the demo
+   sites, which every read works on, so start there (J). The person's own
+   system, and every write, need an account: workflow K sets one up in the
+   chat. Offer it when they want their own system, not before the first answer.
 2. `list_sites` [GET /sites, and GET /me for `account`]: the site ids
    (`vendor:station_id`) every other tool takes and, under `account`, who the
    key belongs to and whether it is `read` or `control`. A `read` key cannot
@@ -72,6 +74,11 @@ Do these once per conversation, not before every question.
   Tell the person when the site hands back and to what. Prefer the shorthand
   (`action`, `power_w`, `target_soc` / `stop_soc`, `duration_minutes`) for
   "charge now" requests; use `time_slots` for scheduled windows.
+- **The tariff comes from the bill.** What a home pays is read from its own
+  electricity bill and proven by recomputing that bill (`check_bill`), never
+  taken from a retailer's name, a plan on sale today or memory. Until a bill
+  has been reproduced, say that every cost figure rests on an unproven
+  tariff (workflow N).
 - **Do not poll.** Readings refresh about once a minute. Call `get_status`
   once per question, not in a loop; the rate limit (default 120/min) will
   stop you and the values would not change anyway.
@@ -146,8 +153,16 @@ Needs a `control` key; with a `read` key say so and stop.
    and stop. A brand not in the list is not supported.
 2. **Collect exactly what `connect` asks for**, and tell the person where to
    find it:
-   - Sungrow, FoxESS (`fields: sn, nmi`): the inverter serial number (on
-     the inverter label or in the vendor app) and the site's NMI (on the
+   - Sungrow (`fields: sn, nmi`): the serial number of the hybrid inverter
+     and the site's NMI. The serial is in the iSolarCloud app: open the
+     plant, then Device; it is the "Hybrid inverter S/N", which starts with
+     A and has 11 characters. The same screen shows other serials: one
+     starting with B is the communication module and one starting with S is
+     a battery, and neither is the one to give. The NMI is on the
+     electricity bill or the retailer's welcome email, 10 or 11 characters;
+     either form is accepted.
+   - FoxESS (`fields: sn, nmi`): the inverter serial number (on the
+     inverter label or in the vendor app) and the site's NMI (on the
      electricity bill, 10 or 11 characters).
    - Sigenergy (`fields: system_id`): the system id from the Sigenergy app.
    - Other serial vendors (`fields: sn`): the serial number.
@@ -157,12 +172,33 @@ Needs a `control` key; with a `read` key say so and stop.
 3. **Restate and confirm.** "Connect the Sungrow inverter A2340000001 at NMI
    2001234567 to your account?" Wait for the yes.
 4. **`connect_site`** [POST /sites].
-   - Serial vendors: the response has `connected` (new site ids, now yours)
-     and `contested` (already held by another account; an administrator
-     sorts that out, you cannot). A `warning` means the vendor accepted but
-     the grant failed: ask them to contact support with the serial. A 409
-     means the vendor refused; relay the message (wrong serial, device
-     already registered elsewhere) and ask them to check the details.
+   - Serial vendors: read `status`, and say the system is connected only
+     when `connected` lists its site id. An empty `connected` is never a
+     success, whatever else the reply says.
+     - `connected`: the site is on the account now. Go to step 5.
+     - `already_connected`: it was on the account already. Say so and go to
+       step 5.
+     - `pending`: the vendor accepted, but the system is not visible in
+       Aivy's account at the vendor yet, so nothing is connected. Say that
+       plainly, and call `connect_site` once more with the same details
+       after about a minute (ask the person to tell you when). Still
+       `pending` on the second try: stop and ask them to contact support
+       with the serial number.
+     - `contested`: the system belongs to another Aivy account. Nothing was
+       connected and you cannot change that; ask them to contact support
+       with the serial number.
+     - `needs_approval`: the system is on Aivy's account at the vendor but
+       assigned to nobody (an administrator connected it, or it was
+       disconnected earlier). A serial alone does not prove the owner, so
+       nothing was connected; ask them to contact support with the serial
+       number and the NMI on their bill.
+     - Anything else with a `warning`: relay the warning; nothing is
+       connected.
+     A 409 is a refusal: the vendor did not accept the serial or the NMI
+     (wrong serial, device registered elsewhere), or the NMI is not the one
+     on record for that system. Relay the message and ask them to check both
+     numbers against the vendor app and the bill. A 429 means too many
+     attempts in a short time: stop, and try again after ten minutes.
    - OAuth vendors: the response has `authorize_url` (valid 15 minutes).
      Give it to the person to open in a browser, sign in at the vendor and
      approve Aivy. After they say it is done, `list_sites` once; the site
@@ -174,9 +210,22 @@ Needs a `control` key; with a `read` key say so and stop.
 6. **Prices need Amber.** `get_prices` answers 409 until the person links
    their Amber Electric account, which is done in the Aivy app (site →
    Amber), not through this API. Say so when prices or Ai+ come up.
+7. **Then ask for the electricity bill.** With the person's own home
+   connected, the next step is the tariff it pays: ask for the latest bill
+   from their current retailer and continue with workflow N (when the
+   `aivy-mcp` tools are what you are using: its tools run on the person's
+   computer). Do not wait to be asked, and do not start a plan from the
+   retailer's or the plan's name.
 
 `disconnect_site` [DELETE /sites/{id}] removes a site from the account after
-a yes; the vendor-side link and history stay. Demo sites cannot be removed.
+a yes: the person's alert rules for it go, its history stays. When nobody else
+is bound to it, its strategy stops and the inverter runs itself again, and a
+SolaX device is released at the vendor so it can be connected again. A
+`warning` in the reply means the vendor did not confirm the release: pass it
+on. This is the same as the Remove button in the app's station list; never
+describe other menus for removing a site. Demo sites cannot be removed. For
+30 days the same person can connect it back with connect_site on their own;
+anyone else needs an administrator.
 
 ### I. Ai+ tuning: "charge more aggressively", "stop selling so low"
 `get_energy_mode` first: its `ai_plus` block [GET /sites/{id}/ai-plus] names
@@ -188,10 +237,11 @@ engine as `variant`; the mode itself stays as it is. A 409 with `rejected`
 lists what was out of range; nothing was changed.
 
 ### J. The person has no hardware yet
-Use the `demo` sites for every workflow and say they are demos. A mode or
-Ai+ change on a demo site works with any key, is kept for this account only
-and never reaches hardware (the reply says `demo: true`); the person can try
-the write workflows there. Removing a demo site or giving it alerts is
+Use the `demo` sites for every workflow and say they are demos. They answer
+with or without a key: status, history, earnings and prices need no account
+at all. A mode or Ai+ change on a demo site works with any key (not without
+one), is kept for this account only and never reaches hardware (the reply
+says `demo: true`); the person can try the write workflows there. Removing a demo site or giving it alerts is
 refused. Their own system, once connected (H), is the real thing.
 
 ### L. Alerts: "tell me when the battery drops below 20 %"
@@ -248,9 +298,52 @@ they replace its rules, and its lease restarts only when one is given.
 `end_strategy`. Demo sites run a strategy as a dry run with any key, the
 right place to practise.
 
+### N. Home energy plan: "run my battery for the lowest bill"
+For a household whose own system is connected (H). The battery is planned on
+the tariff this home really pays, so the first step is always the bill.
+`get_home_energy_guide` is the full guide: read it once before the first of
+these tools. In short:
+
+1. **Ask for the latest electricity bill** from the person's current
+   retailer (every page, as a PDF or a readable photo). Just switched and no
+   bill yet: the plan confirmation that lists the rates. Never take the
+   tariff from the retailer's or the plan's name, or from the hours the
+   battery happens to be set to.
+2. **Read it and prove the reading.** Write the tariff and the bill's
+   printed figures as the guide shows and call `check_bill` with the site
+   id: the bill is recomputed and must come out again line by line. Use only
+   prices, quantities and dates: no name, address, account or meter number.
+3. **Settle the hours.** A bill rarely prints when "peak" is.
+   `find_retail_plan` finds the published plan the bill names: take the
+   hours and their clock from there, keep the rates from the bill, and check
+   again.
+4. **Ask what the tools cannot know** and save it with `set_home_profile`:
+   the suburb (for the weather forecast), the charge to keep for a power
+   cut, days away or with guests.
+5. **`plan_home_energy`**: the next 24 to 72 hours, from the home's own use
+   at each time of day, the solar forecast and the battery's charge now.
+   Present the recommendation, what it is worth "if the forecasts hold",
+   what it rests on and its warnings; add the cheapest grid hours and the
+   hours of spare solar, for use the person can move themselves.
+6. **Set it only after the yes.** The reply's `apply` is the exact
+   `set_energy_mode` call (24 hours, then the site returns to its previous
+   mode). When `apply.first` is there, a running strategy has to be stopped
+   first, which needs the yes as well.
+7. **Keep watch.** Offer to run `plan_home_energy` with `mode: review` on a
+   schedule: in the morning, in mid-afternoon and before the settings run
+   out. Tell the person only when `review.tell_owner` is true, with
+   `review.message`. A scheduled run never changes a setting.
+
+For households on fixed or time-of-use rates. A business tariff or a demand
+charge is refused; a home billed at Amber's wholesale prices uses Ai+ and
+workflow E instead. These tools run on the person's computer inside
+`aivy-mcp` (tariff, position and history read are kept there, under
+`~/.aivy/homes/`); an agent calling the HTTP API directly has no equivalent.
+
 ### K. No account or key yet (registration, in the chat)
-The tools answer "No Aivy API key" until one is set up. With the MCP
-tools this is done in the chat, in two steps, and the key is stored on the
+Without a key the demo sites and the brand list answer; everything about
+the person's own system answers "No Aivy API key" until one is set up. With
+the MCP tools this is done in the chat, in two steps, and the key is stored on the
 person's computer by the server (never shown, never in the transcript).
 Rules: the person chooses the password (it is also their Aivy app
 password); never invent one; the terms are accepted by the person, not by
@@ -289,7 +382,7 @@ password into a chat.
 
 | Status | What to do |
 |---|---|
-| 401 | The key is missing, revoked or expired. Ask for a new one from bridge.ivyenergy.com.au/developer. |
+| 401 | The key is missing, revoked or expired (the demo sites and the brand list need none). Set one up in the chat (K) or ask for a new one from bridge.ivyenergy.com.au/developer. |
 | 403 | The key is read-only. Say the change needs a control key. |
 | 404 | Unknown site or not this account's. Re-run `list_sites`. |
 | 409 | Not applied. Relay `detail.error` and any `rejected` / `hint`. |

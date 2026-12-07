@@ -41,6 +41,8 @@ input[type=text] { width: 100%; font: inherit; padding: 10px 12px; border: 1px s
 (function () {
   var B = window.AivyBridge, $ = function (id) { return document.getElementById(id); };
   var HINT = { sn: ['Serial number', 'On the inverter label or in the vendor app'], nmi: ['NMI', 'On your electricity bill, 10 or 11 characters'], system_id: ['System id', 'In the Sigenergy app'] };
+  /* Where a brand shows several serial numbers, say which one. */
+  var HINT_FOR = { sungrow: { sn: ['Hybrid inverter serial number', 'In the iSolarCloud app under Device: "Hybrid inverter S/N", starts with A, 11 characters (not the B... or S... ones)'] } };
   var vendors = [], chosen = null;
   function parse(res) { var out = res; if (res && res.content && res.content[0] && res.content[0].text) { try { out = JSON.parse(res.content[0].text); } catch (e) {} } if (out && out.structuredContent) out = out.structuredContent; return out || {}; }
   function pick(v) {
@@ -52,7 +54,7 @@ input[type=text] { width: 100%; font: inherit; padding: 10px 12px; border: 1px s
       f.innerHTML = '<p class="hint">You will sign in at ' + B.esc(v.name) + ' and approve Aivy in your browser; the system then appears here within a minute.</p>';
       $('go').textContent = 'Sign in at ' + v.name;
     } else {
-      (v.connect.fields || ['sn']).forEach(function (k) { var h = HINT[k] || [k, '']; f.innerHTML += '<label>' + B.esc(h[0]) + '</label><input type="text" data-field="' + B.esc(k) + '" autocomplete="off"><div class="hint">' + B.esc(h[1]) + '</div>'; });
+      (v.connect.fields || ['sn']).forEach(function (k) { var h = (HINT_FOR[v.id] || {})[k] || HINT[k] || [k, '']; f.innerHTML += '<label>' + B.esc(h[0]) + '</label><input type="text" data-field="' + B.esc(k) + '" autocomplete="off"><div class="hint">' + B.esc(h[1]) + '</div>'; });
       $('go').textContent = 'Connect';
     }
     $('actions').hidden = false; $('go').disabled = false; B.resize();
@@ -90,12 +92,16 @@ input[type=text] { width: 100%; font: inherit; padding: 10px 12px; border: 1px s
         btn.textContent = 'Done, check my sites'; btn.disabled = false; btn.onclick = function () { btn.disabled = true; state.textContent = 'Checking…'; refresh(); };
         return;
       }
-      var parts = [];
-      if ((out.connected || []).length) parts.push('Connected: ' + out.connected.map(function (s) { return '<code>' + B.esc(s) + '</code>'; }).join(' '));
-      if ((out.contested || []).length) parts.push('<span class="err">Already held by another account: ' + out.contested.map(B.esc).join(', ') + ' (an administrator sorts this out)</span>');
+      /* Connected only when the reply lists a site: an empty list is never shown as a success. */
+      var parts = [], connected = out.connected || [], already = out.status === 'already_connected';
+      if (connected.length) parts.push((already ? 'Already on your account: ' : 'Connected: ') + connected.map(function (s) { return '<code>' + B.esc(s) + '</code>'; }).join(' '));
       if (out.warning) parts.push('<span class="err">' + B.esc(out.warning) + '</span>');
+      else if ((out.contested || []).length) parts.push('<span class="err">This system already belongs to another account. Contact support with the serial number.</span>');
       if (out.note) parts.push(B.esc(out.note));
-      $('result').innerHTML = parts.join('<br>'); state.className = 'state ok'; state.textContent = (out.connected || []).length ? 'Connected' : 'Done';
+      if (!connected.length && !parts.length) parts.push('<span class="err">Nothing was connected. Try again in a minute, or contact support with the serial number.</span>');
+      $('result').innerHTML = parts.join('<br>');
+      if (connected.length) { state.className = 'state ok'; state.textContent = already ? 'Already connected' : 'Connected'; }
+      else { state.className = 'state bad'; state.textContent = out.status === 'pending' ? 'Not visible yet' : out.status === 'needs_approval' ? 'Needs support' : 'Not connected'; btn.disabled = false; }
       refresh();
     }).catch(function (e) { state.className = 'state bad'; state.textContent = (e && e.message) || 'Could not connect'; btn.disabled = false; });
   };

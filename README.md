@@ -12,7 +12,11 @@ and more. The same tools, whatever the inverter.
 
 ## 1. Get a key (or let the chat do it)
 
-**In the chat.** Add the server without any key (step 2) and say "sign me up
+**Try it first.** Add the server without any key (step 2) and ask about the
+demo sites: the brand list, the demo sites and their readings and prices
+answer without an account. Your own system needs one.
+
+**In the chat.** Say "sign me up
 to Aivy" or "sign in to my Aivy account". The assistant walks through the
 terms, the emailed code and the permission level (read only, or read and
 control), and the server stores the key on your computer
@@ -25,9 +29,10 @@ look, or **Read and control** to let it change the energy mode, Ai+ settings
 and connect systems. Then pass it as `AIVY_API_KEY` (step 2). The key sees
 exactly what your account sees, nothing more.
 
-No hardware yet? Every key also lists demo sites (`sandbox:...`, replayed real
-data); mode and Ai+ changes on them are kept for your account only and never
-reach hardware, so you can try everything first. Accounts and keys can also
+No hardware yet? The demo sites (`sandbox:...`, replayed real data) are
+listed with every key and with none; mode and Ai+ changes on them need a key,
+are kept for your account only and never reach hardware, so you can try
+everything first. Accounts and keys can also
 be created from the API itself; see the
 [Quickstart](https://bridge.ivyenergy.com.au/v1/docs#description/quickstart).
 
@@ -111,6 +116,54 @@ HTTP API directly. Paste this into the chat:
 - "Connect my Sungrow inverter, serial A2340000001, NMI 2001234567." (control key)
 - "Email me when the battery drops below 20%."
 - "I want to write my own strategy: sell above 40c, charge when import goes negative, hold overnight." (control key; the AI writes the rules, you approve)
+- "Here is my latest power bill. Run the battery so the next bill is as low as possible." (households; see below)
+
+## Home energy plan (households)
+
+Once your own system is connected, the assistant can run the battery for the
+lowest bill on the tariff you really pay, and keep watch:
+
+1. **It asks for your latest electricity bill**, reads the tariff off it and
+   proves the reading by recomputing the bill line by line (`check_bill`). A
+   retailer's name is not enough: existing customers are often on rates that
+   are no longer published.
+2. It looks up the published plan the bill names (`find_retail_plan`) for
+   what a bill does not print: the hours of each rate and the clock they run
+   on. Australia only, from the Australian Energy Regulator's public data.
+3. It asks what it cannot know (your suburb for the weather, charge to keep
+   for a power cut, days away) and saves it (`set_home_profile`). The reserve
+   limits what the plan buys and sells; a true backup reserve is set in the
+   inverter's own app.
+4. `plan_home_energy` plans the next 24 to 72 hours from your home's own use
+   at each time of day, the solar forecast and the battery's charge now. It
+   prices the settings you are on, the recommended time slots as the device
+   would run them, and the best schedule a solver finds as a yardstick, and
+   lists the cheapest grid hours and the hours of spare solar for anything
+   you can move yourself.
+5. **Nothing is set without your yes.** The plan carries the exact
+   `set_energy_mode` call; it lasts 24 hours and then hands back.
+6. With `mode: review` the same tool answers "should the owner hear about
+   anything now?" for an assistant that runs it on a schedule: it speaks up
+   when new settings are clearly better, when the ones set are about to run
+   out, or when little sun is forecast, and stays quiet otherwise. An MCP
+   server cannot start a conversation, so this relies on your assistant's own
+   scheduler; a scheduled run never changes a setting.
+
+What stays where: the tariff, the suburb's position (rounded to 0.1 degree)
+and the history already read are kept on your computer under
+`~/.aivy/homes/`, readable by you only. From a bill only prices, quantities
+and dates are used: any other field is refused by the tool, and so is a long
+number in a tariff's text. A tariff counts as confirmed only when the bill
+is reproduced and prints energy bought; charges the bill has no line for
+are named as unproven in every plan. Two public services are asked: the regulator's plan data (the
+retailer and a plan id) and [Open-Meteo](https://open-meteo.com) for
+sunlight (the rounded position and the panels' tilt and direction).
+
+For households on fixed or time-of-use rates. Business tariffs and demand
+charges are refused; a home billed at Amber's wholesale prices uses Ai+
+instead. The tariff calculator, bill checker and planner under
+`src/aivy_mcp/tariffkit` are copied from Ivy Energy's electricity tariff
+assistant by `scripts/vendor_tariffkit.py`: change them there, not here.
 
 ## For agents: the playbook
 
@@ -118,7 +171,8 @@ Tool descriptions say what each call does. The **playbook** says how to get
 a job done with them: which tools answer which questions, when to stop and
 confirm, how forced mode and its hand-back work, what each error means, and
 the step-by-step workflows (status, diagnosis, prices, earnings, selling
-tonight, keeping a reserve, charging now, connecting a system, Ai+ tuning).
+tonight, keeping a reserve, charging now, connecting a system, Ai+ tuning,
+the home energy plan).
 It is one text, delivered four ways:
 
 | Where | How to use it |
@@ -179,7 +233,7 @@ locally: `node tests/ui/shoot.mjs` (needs `playwright`).
 | `get_agent_guide` | no | The playbook above |
 | `get_registration_terms`, `register_account`, `verify_registration` | account only | Create an Aivy account from the chat; the key is stored locally |
 | `sign_in` | account only | Create and store a key for an existing account (password used once) |
-| `list_sites` | no | Your sites (ids look like `sungrow:1445844`) and whose key this is, read or control; says when there is no key yet |
+| `list_sites` | no | Your sites (ids look like `sungrow:1445844`) and whose key this is, read or control; without a key, the demo sites |
 | `get_status` | no | Live SOC and power flows, with the site's capacity, limits, timezone and mode |
 | `get_curve` | no | 5-minute or daily history |
 | `get_earnings` | no | A day's energy, priced at Amber's actual prices |
@@ -195,6 +249,11 @@ locally: `node tests/ui/shoot.mjs` (needs `playwright`).
 | `plan_discharge` | no | Propose a sell schedule from the forecast (`goal: best_price`) or a discharge that lands on a SOC at a time (`goal: target_soc`) |
 | `get_strategy` | no | Strategy mode: what is running |
 | `start_strategy`, `end_strategy` | **yes** | Preview the AI-written rules against the readings (a dry run), then run them or replace the running ones; stop them. Nothing starts without the previewed `proposal_id`; the server keeps the limits and hands the site back when it ends |
+| `get_home_energy_guide` | no | How to get from a household's bill to a plan and a scheduled review |
+| `find_retail_plan` | no | The published plan a bill names: hours and clock of each rate (Australia) |
+| `check_bill` | local profile only | Prove a tariff by recomputing the owner's bill; a reproduced tariff is saved for the home |
+| `set_home_profile` | local profile only | What is remembered about a home: tariff, suburb, backup reserve, days away |
+| `plan_home_energy` | no | The battery's next 24 to 72 hours on the owner's tariff, habits and weather; `mode: review` for scheduled checks. Returns the `set_energy_mode` call to make after a yes |
 
 ## What the server enforces, whatever the assistant does
 

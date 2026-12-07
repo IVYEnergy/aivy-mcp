@@ -25,7 +25,8 @@ def test_every_tool_is_listed_and_writes_say_so():
                      "list_vendors", "connect_site", "disconnect_site", "get_agent_guide",
                      "list_alerts", "create_alert", "delete_alert",
                      "get_registration_terms", "register_account", "verify_registration", "sign_in",
-                     "get_strategy", "start_strategy", "end_strategy"}
+                     "get_strategy", "start_strategy", "end_strategy",
+                     "get_home_energy_guide", "find_retail_plan", "check_bill", "set_home_profile", "plan_home_energy"}
     for t in tools:
         if t.name in ("set_energy_mode", "connect_site", "disconnect_site"):
             assert "CHANGES THE" in t.description and "Confirm with the user" in t.description
@@ -47,13 +48,18 @@ def test_every_tool_carries_a_title_and_the_four_behaviour_hints():
         "disconnect_site": "Disconnect a system", "list_alerts": "Alert rules", "create_alert": "Add alert",
         "delete_alert": "Remove alert", "get_strategy": "Running strategy",
         "start_strategy": "Preview or start strategy", "end_strategy": "Stop strategy",
-        "get_energy_mode": "Energy mode", "set_energy_mode": "Set energy mode", "plan_discharge": "Discharge plan"}
+        "get_energy_mode": "Energy mode", "set_energy_mode": "Set energy mode", "plan_discharge": "Discharge plan",
+        "get_home_energy_guide": "Home energy guide", "find_retail_plan": "Published plan", "check_bill": "Check a bill",
+        "set_home_profile": "Home profile", "plan_home_energy": "Home energy plan"}
+    # check_bill and set_home_profile write only to the profile kept on this computer, never to the site
     writes = {"register_account", "verify_registration", "sign_in", "connect_site", "disconnect_site",
-              "create_alert", "delete_alert", "start_strategy", "end_strategy", "set_energy_mode"}
+              "create_alert", "delete_alert", "start_strategy", "end_strategy", "set_energy_mode",
+              "check_bill", "set_home_profile"}
     destructive = {"disconnect_site", "delete_alert", "start_strategy", "end_strategy", "set_energy_mode"}
-    repeatable_writes = {"disconnect_site", "delete_alert", "end_strategy"}
+    repeatable_writes = {"disconnect_site", "delete_alert", "end_strategy", "check_bill", "set_home_profile"}
     open_world = {"get_status", "get_curve", "get_earnings", "get_prices", "connect_site", "start_strategy",
-                  "end_strategy", "set_energy_mode", "plan_discharge"}
+                  "end_strategy", "set_energy_mode", "plan_discharge",
+                  "find_retail_plan", "check_bill", "plan_home_energy"}
     tools = asyncio.run(server.mcp.list_tools())
     assert {t.name for t in tools} == set(titles)
     for t in tools:
@@ -203,16 +209,40 @@ def test_set_energy_mode_without_a_mode_changes_ai_plus_only(monkeypatch):
     assert seen == [("PUT", "/v1/sites/sungrow:1/energy-mode", {"mode": "au_negative_price", "settings": {"reserve_soc": 60}})]
 
 
-def test_without_a_key_the_server_starts_and_tools_say_how_to_get_one(monkeypatch, tmp_path):
+def test_without_a_key_the_demo_sites_still_answer_and_the_rest_says_how_to_get_one(monkeypatch, tmp_path):
+    """A newly installed server answers its first call: the demo sites and the brands go to the server without a
+    key (it serves them to anyone); the person's own system, and every write, still need the key and say so
+    before any request is sent."""
     monkeypatch.delenv("AIVY_API_KEY", raising=False)
     monkeypatch.setenv("AIVY_HOME", str(tmp_path))
-    c = client_mod.AivyClient(api_key=None)
+    seen: list[tuple[str, str | None]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append((request.url.path, request.headers.get("Authorization")))
+        if request.url.path.endswith("/sites"):
+            return httpx.Response(200, json={"sites": [{"id": "sandbox:SBX-001", "name": "Sandbox Home A (demo)",
+                                                        "demo": True}], "warnings": [], "visitor": True})
+        if request.url.path.endswith("/vendors"):
+            return httpx.Response(200, json={"vendors": [], "demo": {"vendor": "sandbox"}})
+        if "/sites/sungrow:1" in request.url.path:
+            return httpx.Response(404, json={"detail": {"error": "unknown site", "site_id": "sungrow:1"}})
+        return httpx.Response(401, json={"detail": {"error": "missing API key"}})
+
+    c = client_mod.AivyClient(api_key=None, api_url="https://example.test/v1")
+    c._http = httpx.AsyncClient(base_url="https://example.test/v1", transport=httpx.MockTransport(handler))
     assert not c.has_key
     monkeypatch.setattr(server, "_client", c)
     out = asyncio.run(server.list_sites())
-    assert out["has_key"] is False and "register_account" in out["error"]
-    out = asyncio.run(server.get_status("sungrow:1"))  # card tools return structured dicts
-    assert "No Aivy API key" in out["error"]
+    assert out["has_key"] is False and [s["id"] for s in out["sites"]] == ["sandbox:SBX-001"]
+    assert "register_account" in out["note"] and "account" not in out and "error" not in out
+    assert "error" not in asyncio.run(server.list_vendors())
+    out = asyncio.run(server.get_status("sungrow:1"))  # somebody's real site: the server's answer, as data
+    assert out["error"].startswith("404") and out["id"] == "sungrow:1"
+    out = json.loads(asyncio.run(server.disconnect_site("sandbox:SBX-001")))  # a write: refused here, no request
+    assert "No Aivy API key" in out["error"] and "register_account" in out["error"]
+    assert seen and all(auth is None for _, auth in seen), "nothing was sent with a made-up key"
+    assert not any(path.endswith("/me") for path, _ in seen), "the account is not asked for when there is none"
+    assert not any(path.endswith("/sites/sandbox:SBX-001") for path, _ in seen)
 
 
 def test_registration_in_the_chat_stores_the_key_locally_and_uses_it(monkeypatch, tmp_path):

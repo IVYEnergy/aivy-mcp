@@ -23,9 +23,16 @@ class AivyError(RuntimeError):
     the server's `detail`, which is written to be read by a person or model."""
 
 
-NO_KEY_MESSAGE = ("No Aivy API key yet. Register in this chat with register_account (then verify_registration), "
-                  "sign in with sign_in if you already have an Aivy account, or set AIVY_API_KEY. "
+NO_KEY_MESSAGE = ("No Aivy API key yet. The brand list (list_vendors), the demo sites (list_sites) and their readings "
+                  "and prices work without one; the person's own system needs an account: register_account (then "
+                  "verify_registration), sign_in for an existing Aivy account, or set AIVY_API_KEY. "
                   "Keys can also be created at https://bridge.ivyenergy.com.au/developer")
+
+# What the server answers without a key: the brands, the demo sites and
+# their readings and prices (the Developer API's "visitor"). Said once here
+# so the tools and the playbook agree.
+VISITOR_NOTE = ("no key: these are the shared demo sites, readable by anyone; the person's own system needs an "
+                "account (register_account + verify_registration, or sign_in)")
 
 
 def credentials_path() -> Path:
@@ -113,12 +120,16 @@ class AivyClient:
 
     async def _call(self, method: str, path: str, *, auth: str = "key", basic: tuple[str, str] | None = None,
                     **kwargs: Any) -> Any:
+        """`auth`: key = the key is required; optional = sent when there is
+        one, else the request goes without (the server answers the brand
+        list and the demo sites to a keyless caller); none / basic as named."""
         headers = dict(kwargs.pop("headers", {}) or {})
-        if auth == "key":
+        if auth in ("key", "optional"):
             self._refresh_key()
-            if not self.api_key:
+            if self.api_key:
+                headers["Authorization"] = f"Bearer {self.api_key}"
+            elif auth == "key":
                 raise AivyError(NO_KEY_MESSAGE)
-            headers["Authorization"] = f"Bearer {self.api_key}"
         elif auth == "basic" and basic:
             headers["Authorization"] = "Basic " + base64.b64encode(f"{basic[0]}:{basic[1]}".encode()).decode()
         try:
@@ -147,37 +158,40 @@ class AivyClient:
         return await self._call("POST", "/keys", auth="basic", basic=(username, password), json=body)
 
     # ── account / sites ──
+    # The reads below go without a key when there is none: the server then
+    # answers the demo sites (and the brands), and 404 for anything else.
     async def me(self) -> dict:
         return await self._call("GET", "/me")
 
     async def sites(self) -> dict:
-        return await self._call("GET", "/sites")
+        return await self._call("GET", "/sites", auth="optional")
 
     async def site(self, site_id: str) -> dict:
-        return await self._call("GET", f"/sites/{site_id}")
+        return await self._call("GET", f"/sites/{site_id}", auth="optional")
 
     async def status(self, site_id: str) -> dict:
-        return await self._call("GET", f"/sites/{site_id}/status")
+        return await self._call("GET", f"/sites/{site_id}/status", auth="optional")
 
     async def curve(self, site_id: str, range_: str = "1d", day: str | None = None) -> dict:
         params = {"range": range_}
         if day:
             params["day"] = day
-        return await self._call("GET", f"/sites/{site_id}/curve", params=params)
+        return await self._call("GET", f"/sites/{site_id}/curve", params=params, auth="optional")
 
     async def earnings(self, site_id: str, date: str | None = None, window_start: str | None = None,
                        window_end: str | None = None) -> dict:
         params = {k: v for k, v in {"date": date, "window_start": window_start, "window_end": window_end}.items() if v}
-        return await self._call("GET", f"/sites/{site_id}/earnings", params=params)
+        return await self._call("GET", f"/sites/{site_id}/earnings", params=params, auth="optional")
 
     async def operations(self, site_id: str, limit: int = 20) -> dict:
-        return await self._call("GET", f"/sites/{site_id}/operations", params={"limit": limit})
+        return await self._call("GET", f"/sites/{site_id}/operations", params={"limit": limit}, auth="optional")
 
     async def prices(self, site_id: str, hours: int = 8, resolution: int = 30) -> dict:
-        return await self._call("GET", f"/sites/{site_id}/prices", params={"hours": hours, "resolution": resolution})
+        return await self._call("GET", f"/sites/{site_id}/prices", params={"hours": hours, "resolution": resolution},
+                                auth="optional")
 
     async def vendors(self) -> dict:
-        return await self._call("GET", "/vendors")
+        return await self._call("GET", "/vendors", auth="optional")
 
     async def connect_site(self, body: dict) -> dict:
         return await self._call("POST", "/sites", json=body)

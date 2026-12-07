@@ -1,0 +1,22 @@
+{
+ "meta": {
+  "dataset": "Australia (National Electricity Market): electricity distribution networks",
+  "note": "The distributor decides which regulated prices and network tariffs apply to an address. 'aliases' are the spellings used in retailers' published plan data. 'reference' says which default-price scheme covers small customers there.",
+  "source": {"title": "Distributor names as published in retailers' plan data (Consumer Data Right) and in the AER and ESC default price decisions", "publisher": "Australian Energy Regulator; Essential Services Commission (Victoria)", "retrieved": "2026-11-22"}
+ },
+ "distributors": [
+  {"id": "ausgrid", "name": "Ausgrid", "jurisdiction": "NSW", "timezone": "Australia/Sydney", "holidays": "AU-NSW", "reference": "DMO", "aliases": ["Ausgrid"]},
+  {"id": "endeavour", "name": "Endeavour Energy", "jurisdiction": "NSW", "timezone": "Australia/Sydney", "holidays": "AU-NSW", "reference": "DMO", "aliases": ["Endeavour", "Endeavour Energy"]},
+  {"id": "essential", "name": "Essential Energy", "jurisdiction": "NSW", "timezone": "Australia/Sydney", "holidays": "AU-NSW", "reference": "DMO", "aliases": ["Essential Energy", "Essential Energy Standard", "Essential Energy Far West"], "note": "The Far West (Broken Hill) keeps South Australian time; windows are in local time."},
+  {"id": "energex", "name": "Energex", "jurisdiction": "QLD", "timezone": "Australia/Brisbane", "holidays": "AU-QLD", "reference": "DMO", "aliases": ["Energex"]},
+  {"id": "ergon", "name": "Ergon Energy", "jurisdiction": "QLD", "timezone": "Australia/Brisbane", "holidays": "AU-QLD", "reference": "none loaded (regional Queensland prices are set by the Queensland Competition Authority)", "aliases": ["Ergon", "Ergon Energy"]},
+  {"id": "sapn", "name": "SA Power Networks", "jurisdiction": "SA", "timezone": "Australia/Adelaide", "holidays": "AU-SA", "reference": "DMO", "aliases": ["SA Power Networks", "SAPN"]},
+  {"id": "ausnet", "name": "AusNet Services", "jurisdiction": "VIC", "timezone": "Australia/Melbourne", "holidays": "AU-VIC", "reference": "VDO", "aliases": ["AusNet Services (electricity)", "AusNet Services", "AusNet"]},
+  {"id": "citipower", "name": "CitiPower", "jurisdiction": "VIC", "timezone": "Australia/Melbourne", "holidays": "AU-VIC", "reference": "VDO", "aliases": ["Citipower", "CitiPower"]},
+  {"id": "jemena", "name": "Jemena", "jurisdiction": "VIC", "timezone": "Australia/Melbourne", "holidays": "AU-VIC", "reference": "VDO", "aliases": ["Jemena"]},
+  {"id": "powercor", "name": "Powercor", "jurisdiction": "VIC", "timezone": "Australia/Melbourne", "holidays": "AU-VIC", "reference": "VDO", "aliases": ["Powercor"]},
+  {"id": "united", "name": "United Energy", "jurisdiction": "VIC", "timezone": "Australia/Melbourne", "holidays": "AU-VIC", "reference": "VDO", "aliases": ["United Energy"]},
+  {"id": "evoenergy", "name": "Evoenergy", "jurisdiction": "ACT", "timezone": "Australia/Sydney", "holidays": "AU-ACT", "reference": "none loaded (ACT standing prices are set by the ICRC)", "aliases": ["Evoenergy"]},
+  {"id": "tasnetworks", "name": "TasNetworks", "jurisdiction": "TAS", "timezone": "Australia/Hobart", "holidays": "AU-TAS", "reference": "none loaded (Tasmanian standing prices are set by the Tasmanian Economic Regulator)", "aliases": ["TasNetworks"]}
+ ]
+}
