@@ -24,15 +24,21 @@ class AivyError(RuntimeError):
 
 
 NO_KEY_MESSAGE = ("No Aivy API key yet. The brand list (list_vendors), the demo sites (list_sites) and their readings "
-                  "and prices work without one; the person's own system needs an account: register_account (then "
-                  "verify_registration), sign_in for an existing Aivy account, or set AIVY_API_KEY. "
-                  "Keys can also be created at https://bridge.ivyenergy.com.au/developer")
+                  "and prices work without one. The person's own system: connect_site with accept_terms=true makes "
+                  "the account at the bind for a Sungrow, Sigenergy or SolaX system (no registration); otherwise "
+                  "register_account (then verify_registration), sign_in for an existing Aivy account, or set "
+                  "AIVY_API_KEY. Keys can also be created at https://bridge.ivyenergy.com.au/developer")
 
 # What the server answers without a key: the brands, the demo sites and
 # their readings and prices (the Developer API's "visitor"). Said once here
 # so the tools and the playbook agree.
-VISITOR_NOTE = ("no key: these are the shared demo sites, readable by anyone; the person's own system needs an "
-                "account (register_account + verify_registration, or sign_in)")
+VISITOR_NOTE = ("no key: these are the shared demo sites, readable by anyone; the person's own system is connected "
+                "with connect_site (Sungrow, Sigenergy, SolaX: the account is made at the bind) or needs an account "
+                "(register_account + verify_registration, or sign_in)")
+
+# Brands the server connects without a key: the vendor's confirmation of the
+# device identifies the owner, and an account is made for them at the bind.
+KEYLESS_VENDORS = ("sungrow", "sigenergy", "solax")
 
 
 def credentials_path() -> Path:
@@ -58,6 +64,17 @@ def load_saved_key(api_url: str) -> str | None:
     entry = data.get(api_url) if isinstance(data, dict) else None
     key = entry.get("api_key") if isinstance(entry, dict) else None
     return key if isinstance(key, str) and key.startswith("aivy_sk_") else None
+
+
+def forget_key(api_url: str) -> None:
+    path = credentials_path()
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return
+    if isinstance(data, dict) and api_url in data:
+        data.pop(api_url)
+        path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 
 def save_key(api_url: str, api_key: str, *, username: str | None = None, key_name: str | None = None) -> Path:
@@ -114,6 +131,13 @@ class AivyClient:
 
     def use_key(self, api_key: str) -> None:
         self.api_key = api_key
+
+    def drop_key(self) -> None:
+        """The key stopped working for good (the account was deleted): forget
+        it here and in the credential file, so the keyless reads work again
+        and a later bind can save a new one."""
+        self.api_key = ""
+        forget_key(self.api_url)
 
     async def aclose(self) -> None:
         await self._http.aclose()
@@ -193,11 +217,18 @@ class AivyClient:
     async def vendors(self) -> dict:
         return await self._call("GET", "/vendors", auth="optional")
 
-    async def connect_site(self, body: dict) -> dict:
-        return await self._call("POST", "/sites", json=body)
+    async def connect_site(self, body: dict, *, auth: str = "key") -> dict:
+        return await self._call("POST", "/sites", auth=auth, json=body)
 
     async def disconnect_site(self, site_id: str) -> dict:
         return await self._call("DELETE", f"/sites/{site_id}")
+
+    # ── an account made at the bind ──
+    async def password_link(self) -> dict:
+        return await self._call("POST", "/me/password-link")
+
+    async def delete_account(self) -> dict:
+        return await self._call("DELETE", "/me")
 
     # ── alerts ──
     async def alerts(self, site_id: str) -> dict:

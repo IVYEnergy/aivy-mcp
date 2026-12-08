@@ -25,10 +25,11 @@ def test_every_tool_is_listed_and_writes_say_so():
                      "list_vendors", "connect_site", "disconnect_site", "get_agent_guide",
                      "list_alerts", "create_alert", "delete_alert",
                      "get_registration_terms", "register_account", "verify_registration", "sign_in",
+                     "request_password_link", "delete_account",
                      "get_strategy", "start_strategy", "end_strategy",
                      "get_home_energy_guide", "find_retail_plan", "check_bill", "set_home_profile", "plan_home_energy"}
     for t in tools:
-        if t.name in ("set_energy_mode", "connect_site", "disconnect_site"):
+        if t.name in ("set_energy_mode", "connect_site", "disconnect_site", "delete_account"):
             assert "CHANGES THE" in t.description and "Confirm with the user" in t.description
         else:
             assert "CHANGES THE" not in t.description
@@ -45,7 +46,8 @@ def test_every_tool_carries_a_title_and_the_four_behaviour_hints():
         "list_sites": "My sites", "get_status": "Site status", "get_curve": "Power history",
         "get_earnings": "Day earnings", "get_operations": "Operations log", "get_prices": "Amber prices",
         "list_vendors": "Supported brands", "connect_site": "Connect a system",
-        "disconnect_site": "Disconnect a system", "list_alerts": "Alert rules", "create_alert": "Add alert",
+        "disconnect_site": "Disconnect a system", "request_password_link": "Set-password link",
+        "delete_account": "Delete account", "list_alerts": "Alert rules", "create_alert": "Add alert",
         "delete_alert": "Remove alert", "get_strategy": "Running strategy",
         "start_strategy": "Preview or start strategy", "end_strategy": "Stop strategy",
         "get_energy_mode": "Energy mode", "set_energy_mode": "Set energy mode", "plan_discharge": "Discharge plan",
@@ -53,10 +55,13 @@ def test_every_tool_carries_a_title_and_the_four_behaviour_hints():
         "set_home_profile": "Home profile", "plan_home_energy": "Home energy plan"}
     # check_bill and set_home_profile write only to the profile kept on this computer, never to the site
     writes = {"register_account", "verify_registration", "sign_in", "connect_site", "disconnect_site",
+              "request_password_link", "delete_account",
               "create_alert", "delete_alert", "start_strategy", "end_strategy", "set_energy_mode",
               "check_bill", "set_home_profile"}
-    destructive = {"disconnect_site", "delete_alert", "start_strategy", "end_strategy", "set_energy_mode"}
-    repeatable_writes = {"disconnect_site", "delete_alert", "end_strategy", "check_bill", "set_home_profile"}
+    destructive = {"disconnect_site", "delete_alert", "start_strategy", "end_strategy", "set_energy_mode",
+                   "delete_account"}
+    repeatable_writes = {"disconnect_site", "delete_alert", "end_strategy", "check_bill", "set_home_profile",
+                         "delete_account"}
     open_world = {"get_status", "get_curve", "get_earnings", "get_prices", "connect_site", "start_strategy",
                   "end_strategy", "set_energy_mode", "plan_discharge",
                   "find_retail_plan", "check_bill", "plan_home_energy"}
@@ -725,3 +730,66 @@ def test_an_environment_value_that_is_not_a_key_counts_as_no_key(monkeypatch, tm
     assert client_mod.AivyClient(api_url="https://x.test/v1").api_key == "aivy_sk_saved", "the saved key wins over junk"
     monkeypatch.setenv("AIVY_API_KEY", " aivy_sk_env ")
     assert client_mod.AivyClient(api_url="https://x.test/v1").api_key == "aivy_sk_env", "a real key in the environment wins"
+
+
+def test_without_a_key_connecting_a_sungrow_makes_the_account_and_stores_its_key(monkeypatch, tmp_path):
+    """The bind is the registration: the server sends the bind without a key once the person accepted the
+    terms, and the key the reply carries is saved on this computer and used from then on, never shown."""
+    monkeypatch.delenv("AIVY_API_KEY", raising=False)
+    monkeypatch.setenv("AIVY_HOME", str(tmp_path))
+    seen: list[tuple[str, str, str | None, dict | None]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content) if request.content else None
+        seen.append((request.method, request.url.path, request.headers.get("Authorization"), body))
+        if request.url.path.endswith("/sites") and request.method == "POST":
+            return httpx.Response(200, json={
+                "vendor": "sungrow", "method": "fields", "connected": ["sungrow:S4"], "contested": [],
+                "status": "connected", "next": "GET /sites/{id}/status to see it report",
+                "account": {"user_id": 7, "username": "aivy_7k2m9xq4rt", "api_key": "aivy_sk_fromthebind",
+                            "key": {"id": 3, "name": "aivy-mcp", "scope": "control"}, "note": "store the api_key now"}})
+        if request.url.path.endswith("/me/password-link"):
+            return httpx.Response(200, json={"link": "https://bridge.ivyenergy.com.au/login#claim=tok", "expires_in": 900})
+        if request.url.path.endswith("/me") and request.method == "DELETE":
+            return httpx.Response(200, json={"status": "frozen", "delete_after": "2027-01-07T00:00:00", "released": []})
+        return httpx.Response(401, json={"detail": {"error": "missing API key"}})
+
+    c = client_mod.AivyClient(api_key=None, api_url="https://example.test/v1")
+    c._http = httpx.AsyncClient(base_url="https://example.test/v1", transport=httpx.MockTransport(handler))
+    monkeypatch.setattr(server, "_client", c)
+    # Other brands, and a bind before the terms were accepted, send nothing.
+    out = json.loads(asyncio.run(server.connect_site("foxess", sn="F1", nmi="2001234567", accept_terms=True)))
+    assert "No Aivy API key" in out["error"] and seen == []
+    out = json.loads(asyncio.run(server.connect_site("sungrow", sn="A234", nmi="2001234567")))
+    assert "accept the terms" in out["error"] and seen == []
+
+    out = json.loads(asyncio.run(server.connect_site("sungrow", sn="A234", nmi="2001234567", accept_terms=True)))
+    assert out["connected"] == ["sungrow:S4"]
+    assert "api_key" not in json.dumps(out) and "fromthebind" not in json.dumps(out)
+    assert out["account"]["username"] == "aivy_7k2m9xq4rt" and "saved" in out["account"]["note"]
+    assert seen[-1][2] is None and seen[-1][3] == {"vendor": "sungrow", "region": "AU", "sn": "A234", "nmi": "2001234567",
+                                                   "accept_terms": True, "key_name": "aivy-mcp"}
+    saved = json.loads((tmp_path / "credentials.json").read_text())
+    assert saved["https://example.test/v1"]["api_key"] == "aivy_sk_fromthebind"
+    assert c.has_key
+
+    link = json.loads(asyncio.run(server.request_password_link()))
+    assert link["link"].endswith("#claim=tok") and seen[-1][2] == "Bearer aivy_sk_fromthebind"
+
+    out = json.loads(asyncio.run(server.delete_account()))
+    assert out["status"] == "frozen" and out["key_forgotten"] is True
+    assert seen[-1][:3] == ("DELETE", "/v1/me", "Bearer aivy_sk_fromthebind")
+    assert not c.has_key and "https://example.test/v1" not in json.loads((tmp_path / "credentials.json").read_text())
+
+
+def test_with_a_key_connect_site_ignores_accept_terms_and_sends_the_key(monkeypatch):
+    seen = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["auth"] = request.headers.get("Authorization")
+        seen["body"] = json.loads(request.content)
+        return httpx.Response(200, json={"vendor": "sungrow", "connected": ["sungrow:S4"], "contested": []})
+
+    monkeypatch.setattr(server, "_client", _client_with(handler))
+    json.loads(asyncio.run(server.connect_site("sungrow", sn="A234", nmi="2001234567", accept_terms=True)))
+    assert seen["auth"] == "Bearer aivy_sk_test" and "accept_terms" not in seen["body"]

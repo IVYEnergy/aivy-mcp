@@ -3,7 +3,7 @@
   "manifest_version": "0.4",
   "name": "aivy-mcp",
   "display_name": "Aivy Energy",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "description": "Read and control your own solar + battery system: Sungrow, Sigenergy, FoxESS, AlphaESS, SolaX.",
   "long_description": "Ask Claude what your battery is doing, what Amber Electric prices look like, when to sell tonight, and let it set the energy mode or an alert. Sign up or sign in from the chat; the key stays on this computer. Works with every brand Aivy runs. Manual (forced) modes set here are time-boxed and hand back automatically; the engine's SOC floor and export limits cannot be overridden.",
   "author": {
@@ -128,7 +128,15 @@
     },
     {
       "name": "connect_site",
-      "description": "CHANGES THE ACCOUNT (control scope). Confirm with the user before calling."
+      "description": "CHANGES THE ACCOUNT (control scope, or no key yet). Confirm with the user before calling."
+    },
+    {
+      "name": "request_password_link",
+      "description": "A link for the person to set an email address and a password on the account that was made at the bind (connect_site without a key) and has none yet. Hand the link over exactly as returned, for them to"
+    },
+    {
+      "name": "delete_account",
+      "description": "CHANGES THE ACCOUNT. Confirm with the user before calling."
     },
     {
       "name": "disconnect_site",

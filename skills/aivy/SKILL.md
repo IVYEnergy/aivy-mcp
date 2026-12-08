@@ -48,8 +48,11 @@ timezone (`site.timezone` on `get_status`).
 
 1. No key at all? `list_sites` still answers (`has_key` false): the demo
    sites, which every read works on, so start there (J). The person's own
-   system, and every write, need an account: workflow K sets one up in the
-   chat. Offer it when they want their own system, not before the first answer.
+   system, and every write, need an account. A Sungrow, Sigenergy or SolaX
+   system gets one at the bind: workflow H with `accept_terms` makes the
+   account and stores its key, no registration. Other brands, or a person
+   who already has an Aivy account: workflow K. Offer either when they want
+   their own system, not before the first answer.
 2. `list_sites` [GET /sites, and GET /me for `account`]: the site ids
    (`vendor:station_id`) every other tool takes and, under `account`, who the
    key belongs to and whether it is `read` or `control`. A `read` key cannot
@@ -148,7 +151,26 @@ and the hand-back time. For "stop" or "go back to normal": `set_energy_mode`
 with the previous mode (`reverts_to` from `get_energy_mode`), permanent.
 
 ### H. Connecting a system (step by step)
-Needs a `control` key; with a `read` key say so and stop.
+Needs a `control` key, or no key at all: with a `read` key say so and stop.
+
+**No key yet, and the brand is Sungrow, Sigenergy or SolaX?** The account
+is made at the bind [POST /sites without a key]: the vendor confirming the
+device is what identifies the person, so no registration. Before step 4,
+show the terms link from `get_registration_terms` and ask whether they
+accept; then call `connect_site` with `accept_terms=true`. The reply's
+`account` says the account exists and its key is saved on this computer
+(never shown). The account has a generated username and no password; that
+is fine for the chat. When they want the Aivy app or the web, or ask about
+a password, `request_password_link` [POST /me/password-link] gives a link
+(15 minutes) to hand over as it is: there they enter an email address,
+confirm the code sent to it and choose a password, and from then on sign
+in with that email. Do not open the link for them. Until then the key is
+the account's only credential, and a key lost with a reinstalled computer
+is recovered by connecting the same system again: the new bind takes it
+over and the old account is frozen, then removed after 30 days. Other
+brands need workflow K first. `delete_account` [DELETE /me] removes such
+an account on a yes (systems let go, key dead at once, gone in 30 days);
+an account with a password is deleted in the app instead.
 
 1. **Find out what they have.** Ask the brand of the inverter or battery if
    you do not know it. Then `list_vendors` [GET /vendors] and answer from
@@ -346,8 +368,10 @@ workflow E instead. These tools run on the person's computer inside
 
 ### K. No account or key yet (registration, in the chat)
 Without a key the demo sites and the brand list answer; everything about
-the person's own system answers "No Aivy API key" until one is set up. With
-the MCP tools this is done in the chat, in two steps, and the key is stored on the
+the person's own system answers "No Aivy API key" until one is set up. A
+Sungrow, Sigenergy or SolaX system needs none of this: connecting it makes
+the account (H). For other brands, or an existing Aivy account, the MCP
+tools do it in the chat, in two steps, and the key is stored on the
 person's computer by the server (never shown, never in the transcript).
 Rules: the person chooses the password (it is also their Aivy app
 password); never invent one; the terms are accepted by the person, not by
@@ -386,7 +410,7 @@ password into a chat.
 
 | Status | What to do |
 |---|---|
-| 401 | The key is missing, revoked or expired (the demo sites and the brand list need none). Set one up in the chat (K) or ask for a new one from bridge.ivyenergy.com.au/developer. |
+| 401 | The key is missing, revoked or expired (the demo sites and the brand list need none). Connect a Sungrow, Sigenergy or SolaX system (H) or set a key up in the chat (K), or ask for a new one from bridge.ivyenergy.com.au/developer. A key revoked after `delete_account`, or after the same system was connected again elsewhere, stays dead: connect the system again. |
 | 403 | The key is read-only. Say the change needs a control key. |
 | 404 | Unknown site or not this account's. Re-run `list_sites`. |
 | 409 | Not applied. Relay `detail.error` and any `rejected` / `hint`. |

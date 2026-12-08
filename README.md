@@ -14,7 +14,11 @@ and more. The same tools, whatever the inverter.
 
 **Try it first.** Add the server without any key (step 2) and ask about the
 demo sites: the brand list, the demo sites and their readings and prices
-answer without an account. Your own system needs one.
+answer without an account. Your own system needs one. For a Sungrow,
+Sigenergy or SolaX system you do not register: say "connect my Sungrow",
+accept the terms, and the account is made when the vendor confirms the
+device; its key is stored on your computer. Set an email and a password
+later (say "I want to use the Aivy app") when you want the app or the web.
 
 **In the chat.** Say "sign me up
 to Aivy" or "sign in to my Aivy account". The assistant walks through the
@@ -242,8 +246,10 @@ locally: `node tests/ui/shoot.mjs` (needs `playwright`).
 | `list_alerts` | no | Alert rules on a site and the 20 most recent firings |
 | `create_alert`, `delete_alert` | account only | Threshold alerts to inbox, push and email; never control the battery |
 | `list_vendors` | no | Supported brands and what connecting one needs |
-| `connect_site` | **yes** | Link the user's system (serial + NMI, system id, or an OAuth link to open) |
+| `connect_site` | **yes** | Link the user's system (serial + NMI, system id, or an OAuth link to open); without a key, Sungrow, Sigenergy and SolaX make the account at the bind |
 | `disconnect_site` | **yes** | Remove a site from the account |
+| `request_password_link` | account only | A link for the owner of an account made at the bind to set an email and a password |
+| `delete_account` | **yes** | Delete an account made at the bind that has no password (frozen now, removed after 30 days) |
 | `get_energy_mode` | no | Mode, windows, pending hand-back; Ai+ variant, settings and tunable ranges |
 | `set_energy_mode` | **yes** | selfConsumption / amber_smart (Ai+) / au_forecast_export, au_negative_price, au_smart_energy, au_weather_season (AU-01..04 student strategies) / forced (time-boxed); without a mode, change Ai+ levers or variant |
 | `plan_discharge` | no | Propose a sell schedule from the forecast (`goal: best_price`) or a discharge that lands on a SOC at a time (`goal: target_soc`) |

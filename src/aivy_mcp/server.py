@@ -35,7 +35,7 @@ except ModuleNotFoundError:  # mcp 1.x
     from mcp.server.fastmcp import FastMCP as _Server
 
 from aivy_mcp import __version__, home_tools
-from aivy_mcp.client import NO_KEY_MESSAGE, VISITOR_NOTE, AivyClient, AivyError, save_key
+from aivy_mcp.client import KEYLESS_VENDORS, NO_KEY_MESSAGE, VISITOR_NOTE, AivyClient, AivyError, save_key
 from aivy_mcp.ui import UI_URIS, UI_URIS_BY_NAME, render_template, server_icons
 
 # Cards in chat (MCP Apps, io.modelcontextprotocol/ui; ChatGPT reads the
@@ -78,6 +78,8 @@ _HINTS: dict[str, tuple[str, bool, bool, bool, bool]] = {
     "list_vendors":           ("Supported brands",          True,  False, True,  False),
     "connect_site":           ("Connect a system",          False, False, False, True),
     "disconnect_site":        ("Disconnect a system",       False, True,  True,  False),
+    "request_password_link":  ("Set-password link",         False, False, False, False),
+    "delete_account":         ("Delete account",            False, True,  True,  False),
     "list_alerts":            ("Alert rules",               True,  False, True,  False),
     "create_alert":           ("Add alert",                 False, False, False, False),
     "delete_alert":           ("Remove alert",              False, True,  True,  False),
@@ -164,8 +166,11 @@ _INSTRUCTIONS = (
         "No site yet? list_vendors then connect_site links the user's own system. "
         + HOME_ENERGY_NOTE +
         "No key yet? list_sites, list_vendors and the reads on demo sites still answer (list_sites says "
-        "`has_key` false); the user's own system needs an account: register_account + verify_registration creates "
-        "one with a key from the chat, sign_in does the same for an existing account. "
+        "`has_key` false). The user's own system: for Sungrow, Sigenergy or SolaX, connect_site with "
+        "accept_terms=true makes the account at the bind and stores its key (no registration; "
+        "request_password_link later gives the user a link to set an email and a password for the app); other "
+        "brands need an account: register_account + verify_registration creates one with a key from the chat, "
+        "sign_in does the same for an existing account. "
         "Call get_agent_guide once at the start of a conversation: it is the playbook (which tools answer "
         "which questions, when to confirm, how to report) and takes precedence over guesses."
 )
@@ -444,8 +449,12 @@ async def connect_site(
         "with sn."))] = None,
     system_id: Annotated[str | None, Field(description="Sigenergy system id.")] = None,
     region: Annotated[Literal["AU", "EU", "SG"], Field(description="AlphaESS portal region.")] = "AU",
+    accept_terms: Annotated[bool | None, Field(description=(
+        "Without a key only (Sungrow, Sigenergy, SolaX): true once the person has said they accept the terms "
+        "get_registration_terms showed. An account is then made for them at the bind and its key stored on this "
+        "computer; false or omitted is refused."))] = None,
 ) -> str:
-    """CHANGES THE ACCOUNT (control scope). Confirm with the user before calling.
+    """CHANGES THE ACCOUNT (control scope, or no key yet). Confirm with the user before calling.
 
     Link the user's system to their Aivy account. Serial-number vendors (Sungrow and FoxESS need sn + nmi,
     Sigenergy needs system_id, most others sn) return a `status` and the `connected` site ids. `connected` and
@@ -455,12 +464,70 @@ async def connect_site(
     support assigns it after checking the NMI. Say the system is connected only when `connected` lists its site; a `warning`
     says why nothing was. OAuth vendors (AlphaESS, SolaX) return an `authorize_url`: give it to the user to
     open in a browser and approve; the site then appears in list_sites within a minute. Demo sites need no
-    connecting."""
+    connecting.
+
+    No key yet? For Sungrow, Sigenergy and SolaX the account is made here: show the terms (get_registration_terms),
+    and once the person accepts them call with accept_terms=true. The reply's `account` says an account now exists
+    and its key is saved on this computer (never shown); it has no password until the person asks for one
+    (request_password_link). Other brands need an account first (register_account or sign_in)."""
     body: dict[str, Any] = {"vendor": vendor, "region": region}
     for key, value in (("sn", sn), ("nmi", nmi), ("system_id", system_id)):
         if value:
             body[key] = value
-    return await _run(_c().connect_site(body))
+    if _c().has_key:
+        return await _run(_c().connect_site(body))
+    if vendor.strip().lower() not in KEYLESS_VENDORS:
+        return _dump({"error": NO_KEY_MESSAGE})
+    if not accept_terms:
+        return _dump({"error": "without a key the person must accept the terms first (get_registration_terms shows "
+                               "them); then call connect_site again with accept_terms=true, and the account is made "
+                               "at the bind"})
+    body["accept_terms"] = True
+    body["key_name"] = "aivy-mcp"
+    try:
+        out = await _c().connect_site(body, auth="optional")
+    except AivyError as e:
+        return _dump({"error": str(e)})
+    account = out.get("account")
+    if isinstance(account, dict) and account.get("api_key"):
+        key = account.pop("api_key")
+        account.pop("note", None)
+        path = save_key(_c().api_url, key, username=account.get("username"), key_name="aivy-mcp")
+        _c().use_key(key)
+        account["key_saved"] = str(path)
+        account["note"] = ("an Aivy account was made for the person and its API key is saved on this computer and in "
+                           "use now; it is not shown. The account has no password yet: request_password_link gives "
+                           "them a link to set an email address and a password when they want the Aivy app")
+    return _dump(out)
+
+
+@_tool()
+async def request_password_link() -> str:
+    """A link for the person to set an email address and a password on the account that was made at the bind
+    (connect_site without a key) and has none yet. Hand the link over exactly as returned, for them to open in
+    their own browser (valid 15 minutes; do not open it yourself): there they enter an email address, confirm
+    the code sent to it and choose a password. From then on they sign in to the Aivy app and the web with that
+    email, and the key on this computer keeps working. A 409 means the account already has a password: the
+    app's Forgot password is the way then."""
+    return await _run(_c().password_link())
+
+
+@_tool()
+async def delete_account() -> str:
+    """CHANGES THE ACCOUNT. Confirm with the user before calling.
+
+    Delete the account that was made at the bind (connect_site without a key) while it has no password: its
+    systems are let go the way disconnect_site does it (strategy stops, a SolaX device is released at the vendor),
+    the key stops working at once, and the account is removed after 30 days; support (info@ivyenergy.com.au)
+    can undo it until then. The saved key is forgotten on this computer, so the demo sites answer again. Refused
+    (409) for an account with a password: those are deleted in the Aivy app under Account."""
+    try:
+        out = await _c().delete_account()
+    except AivyError as e:
+        return _dump({"error": str(e)})
+    _c().drop_key()
+    out["key_forgotten"] = True
+    return _dump(out)
 
 
 @_tool()
