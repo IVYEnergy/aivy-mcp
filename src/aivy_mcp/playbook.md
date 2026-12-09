@@ -73,7 +73,7 @@ Do these once per conversation, not before every question.
   windows, power, SOC limits, duration, when it reverts), ask, and call only
   after a clear yes in this conversation. One write per turn. Afterwards
   report what was applied, including `reverts_at` / `reverts_to`.
-- **Forced mode always has a duration.** Default 240 minutes, maximum 1440.
+- **Forced mode has a duration unless the person says otherwise.** Default 240 minutes when omitted; any length may be asked for, and `duration_minutes: 0` keeps it until the next change. An `action` for a day or more runs the whole of every day.
   Tell the person when the site hands back and to what. Prefer the shorthand
   (`action`, `power_w`, `target_soc` / `stop_soc`, `duration_minutes`) for
   "charge now" requests; use `time_slots` for scheduled windows.

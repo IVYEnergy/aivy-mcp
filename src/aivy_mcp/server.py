@@ -829,8 +829,9 @@ async def set_energy_mode(
         "strategies, described in get_agent_guide); forced (manual charge / discharge windows). Omitted = keep "
         "the mode and change Ai+ only."))] = None,
     duration_minutes: Annotated[int | None, Field(description=(
-        "With mode: hand the site back to its previous mode after this many minutes, at most 1440. forced is "
-        "always time-boxed (240 when omitted); other modes stay until changed unless this is given."))] = None,
+        "With mode: hand the site back to its previous mode after this many minutes, any length. forced runs 240 "
+        "when this is omitted; 0 keeps any mode, forced included, until the next change. An action for a day or "
+        "more runs the whole of every day."))] = None,
     action: Annotated[Literal["charge", "discharge"] | None, Field(description=(
         "forced: one window starting now and lasting duration_minutes. Use this or time_slots."))] = None,
     power_w: Annotated[int | None, Field(description="With action: the charge / discharge power in W.")] = None,
