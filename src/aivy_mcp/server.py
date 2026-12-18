@@ -1,6 +1,6 @@
 """MCP server exposing the Aivy Developer API as tools.
 
-Run with `uvx aivy-mcp@latest` (stdio). Configuration by environment:
+Run with `uvx aivy-mcp==<version>` (stdio; the installer writes the pin). Configuration by environment:
 
     AIVY_API_KEY   personal key (optional: without one, register_account /
                    sign_in create and store a key from the chat)
@@ -382,8 +382,10 @@ async def get_curve(
         "With range 1d: the local calendar day, YYYY-MM-DD. Omitted = today."))] = None,
 ) -> dict[str, Any]:
     """Power and SOC history of a site: 5-minute points for one local day, or daily values over the last 7 or 30
-    days. Returns times (UTC), local_times, and series per channel (pv, load, battery, grid, soc). Large:
-    summarise before quoting. For the reading right now use get_status."""
+    days. Returns times (UTC), local_times, and series per channel (pv, load, battery, grid, soc) in the signs
+    get_status uses: battery > 0 charging, grid > 0 exporting (`signs` says so). soc is the inverter's log of the
+    battery level, while get_status reads the battery's management system: a few percent apart at the same minute is
+    normal. Large: summarise before quoting. For the reading right now use get_status."""
     return await _data(_c().curve(site_id, range, day), site_id=site_id)
 
 
@@ -460,7 +462,8 @@ async def connect_site(
     Sigenergy needs system_id, most others sn) return a `status` and the `connected` site ids. `connected` and
     `already_connected` mean the site is on the account. `pending` means the vendor accepted but the system is
     not visible yet: nothing is connected, call again with the same details in a minute. `contested` means it
-    belongs to another account; `needs_approval` means it is on the platform's account but assigned to nobody, and
+    belongs to another account (which one is never said: the reply names no site of somebody else's, so nothing
+    else in it tells you more); `needs_approval` means it is on the platform's account but assigned to nobody, and
     support assigns it after checking the NMI. Say the system is connected only when `connected` lists its site; a `warning`
     says why nothing was. OAuth vendors (AlphaESS, SolaX) return an `authorize_url`: give it to the user to
     open in a browser and approve; the site then appears in list_sites within a minute. Demo sites need no
@@ -475,7 +478,7 @@ async def connect_site(
         if value:
             body[key] = value
     if _c().has_key:
-        return await _run(_c().connect_site(body))
+        return _dump(_without_contested(await _data(_c().connect_site(body))))
     if vendor.strip().lower() not in KEYLESS_VENDORS:
         return _dump({"error": NO_KEY_MESSAGE})
     if not accept_terms:
@@ -498,7 +501,16 @@ async def connect_site(
         account["note"] = ("an Aivy account was made for the person and its API key is saved on this computer and in "
                            "use now; it is not shown. The account has no password yet: request_password_link gives "
                            "them a link to set an email address and a password when they want the Aivy app")
-    return _dump(out)
+    return _dump(_without_contested(out))
+
+
+def _without_contested(out: dict[str, Any]) -> dict[str, Any]:
+    """The server keeps a `contested` list for clients older than the status
+    field; it is always empty, and an empty list next to status=contested only
+    confuses a reader. `status` is the answer."""
+    if isinstance(out, dict) and out.get("contested") == []:
+        out = {k: v for k, v in out.items() if k != "contested"}
+    return out
 
 
 @_tool()

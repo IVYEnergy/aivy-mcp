@@ -64,7 +64,7 @@ commands (Claude Code, Codex) can run the line for you.
 Or by hand. Claude Code (drop `-e AIVY_API_KEY=...` to sign up or sign in from the chat instead):
 
 ```bash
-claude mcp add aivy -e AIVY_API_KEY=aivy_sk_... -- uvx aivy-mcp@latest
+claude mcp add aivy -e AIVY_API_KEY=aivy_sk_... -- uvx aivy-mcp==0.13.2
 ```
 
 Codex (`~/.codex/config.toml`):
@@ -72,7 +72,7 @@ Codex (`~/.codex/config.toml`):
 ```toml
 [mcp_servers.aivy]
 command = "uvx"
-args = ["aivy-mcp@latest"]
+args = ["aivy-mcp==0.13.2"]
 # optional: [mcp_servers.aivy.env] AIVY_API_KEY = "aivy_sk_..."
 ```
 
@@ -83,7 +83,7 @@ Claude Desktop / Cursor / any MCP client (`mcpServers` block):
   "mcpServers": {
     "aivy": {
       "command": "uvx",
-      "args": ["aivy-mcp@latest"],
+      "args": ["aivy-mcp==0.13.2"],
       "env": { "AIVY_API_KEY": "aivy_sk_..." }
     }
   }
@@ -92,15 +92,21 @@ Claude Desktop / Cursor / any MCP client (`mcpServers` block):
 
 No `uv`? `pipx run aivy-mcp` or `pip install aivy-mcp && aivy-mcp` work too.
 
-**Updating.** `aivy-mcp@latest` makes `uv` check PyPI every time the client
-starts the server, so restarting the client is the update. An entry written
-before 0.11.3 ran plain `uvx aivy-mcp`, which `uv` keeps at the version it
-first resolved: run the one-line installer again and it rewrites the entry
-(key kept), or edit it by hand. The Claude Desktop extension pins its
-version: open the new `.mcpb` from the latest release. The server checks
-PyPI once per start and, when a newer release exists, the playbook
-(`get_agent_guide`) ends with a short update note the assistant passes on;
-`AIVY_MCP_NO_UPDATE_CHECK=1` turns that off.
+**Updating.** Every entry pins its release (`aivy-mcp==0.13.2`): the server
+can control a battery, so it moves to new code when you decide, not when PyPI
+serves it. The server checks PyPI once per start and, when a newer release
+exists, the playbook (`get_agent_guide`) ends with a short update note the
+assistant passes on; `AIVY_MCP_NO_UPDATE_CHECK=1` turns that off. To update,
+run the one-line installer again: it rewrites the entry to the new release
+and keeps your key. Entries written by 0.11.3 to 0.13.1 ran `aivy-mcp@latest`
+and updated themselves at every restart; the installer moves them to a pin
+too. The Claude Desktop extension pins its version as well: open the new
+`.mcpb` from the latest release.
+
+**Releases** are built and uploaded by the `publish.yml` workflow in this
+repository through PyPI Trusted Publishing, so each file on PyPI carries a
+signed provenance attestation naming the commit it came from (shown on the
+PyPI release page). Nothing is uploaded from a developer's computer.
 
 Assistants that cannot run local tools (ChatGPT in the browser) can use the
 HTTP API directly. Paste this into the chat:
@@ -246,7 +252,7 @@ locally: `node tests/ui/shoot.mjs` (needs `playwright`).
 | `list_alerts` | no | Alert rules on a site and the 20 most recent firings |
 | `create_alert`, `delete_alert` | account only | Threshold alerts to inbox, push and email; never control the battery |
 | `list_vendors` | no | Supported brands and what connecting one needs |
-| `connect_site` | **yes** | Link the user's system (serial + NMI, system id, or an OAuth link to open); without a key, Sungrow, Sigenergy and SolaX make the account at the bind |
+| `connect_site` | **yes** | Link the user's system (serial + NMI, system id, or an OAuth link to open); without a key, Sungrow, Sigenergy and SolaX (v2) make the account at the bind |
 | `disconnect_site` | **yes** | Remove a site from the account |
 | `request_password_link` | account only | A link for the owner of an account made at the bind to set an email and a password |
 | `delete_account` | **yes** | Delete an account made at the bind that has no password (frozen now, removed after 30 days) |

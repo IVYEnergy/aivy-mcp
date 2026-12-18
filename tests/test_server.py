@@ -366,7 +366,8 @@ def test_a_newer_release_is_reported_after_the_playbook_per_launch_mode(monkeypa
     asyncio.run(server.get_agent_guide())
     assert calls == ["/pypi/aivy-mcp/json"]  # cached: one lookup per process
 
-    assert "uvx aivy-mcp@latest" in update.notice_for("99.0.0", "uvx")
+    pinned = update.notice_for("99.0.0", "uvx")   # entries pin their release: the installer moves them
+    assert "run the installer again" in pinned and update.INSTALLER in pinned and "@latest" not in pinned
     assert update.INSTALLER in update.notice_for("99.0.0", "other")
     assert update.is_newer("0.12.0", "0.11.3") and not update.is_newer("0.11.3", "0.11.3")
     assert not update.is_newer(None, "0.11.3") and not update.is_newer("0.9.9", "0.11.3")
@@ -791,5 +792,41 @@ def test_with_a_key_connect_site_ignores_accept_terms_and_sends_the_key(monkeypa
         return httpx.Response(200, json={"vendor": "sungrow", "connected": ["sungrow:S4"], "contested": []})
 
     monkeypatch.setattr(server, "_client", _client_with(handler))
-    json.loads(asyncio.run(server.connect_site("sungrow", sn="A234", nmi="2001234567", accept_terms=True)))
+    out = json.loads(asyncio.run(server.connect_site("sungrow", sn="A234", nmi="2001234567", accept_terms=True)))
     assert seen["auth"] == "Bearer aivy_sk_test" and "accept_terms" not in seen["body"]
+    # The server's always-empty compatibility list is not shown next to the status that is the answer.
+    assert out["connected"] == ["sungrow:S4"] and "contested" not in out
+
+
+def test_a_contested_bind_is_reported_by_its_status_alone(monkeypatch):
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"vendor": "sungrow", "method": "fields", "connected": [], "contested": [],
+                                         "status": "contested", "warning": "This system already belongs to another account"})
+
+    monkeypatch.setattr(server, "_client", _client_with(handler))
+    out = json.loads(asyncio.run(server.connect_site("sungrow", sn="A234", nmi="2001234567")))
+    assert out["status"] == "contested" and out["connected"] == [] and "contested" not in out
+    assert "another account" in out["warning"]
+
+
+def test_without_a_key_the_demo_site_answers_its_energy_mode(monkeypatch):
+    """The playbook says every read on a demo site needs no key; the mode and
+    the Ai+ levers are reads too, and go without an Authorization header."""
+    monkeypatch.delenv("AIVY_API_KEY", raising=False)
+    seen = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append((request.url.path, request.headers.get("Authorization")))
+        if request.url.path.endswith("/energy-mode"):
+            return httpx.Response(200, json={"id": "sandbox:SBX-001", "energy_mode": "selfConsumption", "time_slots": [],
+                                             "soc_floor_pct": 10.0, "demo": True})
+        return httpx.Response(200, json={"id": "sandbox:SBX-001", "active": False, "variant": "smart",
+                                         "variant_options": ["smart"], "settings": {}, "tunable": {}})
+
+    c = client_mod.AivyClient(api_key=None, api_url="https://example.test/v1")
+    c._http = httpx.AsyncClient(base_url="https://example.test/v1", transport=httpx.MockTransport(handler))
+    monkeypatch.setattr(server, "_client", c)
+    out = asyncio.run(server.get_energy_mode("sandbox:SBX-001"))
+    assert out["energy_mode"] == "selfConsumption" and out["demo"] is True and out["ai_plus"]["variant"] == "smart"
+    assert sorted(p for p, _ in seen) == ["/v1/sites/sandbox:SBX-001/ai-plus", "/v1/sites/sandbox:SBX-001/energy-mode"]
+    assert all(auth is None for _, auth in seen)

@@ -41,8 +41,12 @@ Seven energy modes:
   previous mode on its own.
 
 Units: watts, kWh, percent, Australian cents per kWh. `battery_w > 0` is
-charging, `grid_w > 0` is exporting. `HH:MM` fields are in the site's local
-timezone (`site.timezone` on `get_status`).
+charging, `grid_w > 0` is exporting, and the `battery` and `grid` series of
+`get_curve` use the same signs. `status` reads the SOC from the battery's own
+management system; the curve's `soc` is the inverter's log of it, so the two
+can differ by a few percent at the same minute. Timestamps carry their
+offset (`+00:00` is UTC). `HH:MM` fields are in the site's local timezone
+(`site.timezone` on `get_status`).
 
 ## 2. Before anything else
 

@@ -2,10 +2,15 @@
 about it in the chat instead of never.
 
 How each client picks up a new version:
-  uvx aivy-mcp@latest      checks PyPI at every start: restart the client
-  uvx aivy-mcp             uv keeps the version it resolved first; rerun the
-                           installer, which rewrites the entry to @latest
+  uvx aivy-mcp==X.Y.Z      the entry pins its release (0.13.2 on): rerun the
+                           installer, which rewrites the entry, key kept
+  uvx aivy-mcp@latest      0.11.3 to 0.13.1 followed PyPI at every start; the
+                           installer rewrites these to a pin too
+  uvx aivy-mcp             before 0.11.3: uv keeps the first version; same
   Claude Desktop (.mcpb)   the extension pins its version: open the new .mcpb
+
+Pinned on purpose: a server that can control a battery should move to new
+code when the person decides, not when PyPI serves it.
 
 The check is one GET to PyPI with a short timeout, at most once per process,
 and never raises. AIVY_MCP_NO_UPDATE_CHECK=1 turns it off.
@@ -74,9 +79,8 @@ def notice_for(latest: str, mode: str | None = None) -> str:
         how = (f"This is the Claude Desktop extension, which pins its version: download the new .mcpb from "
                f"{RELEASES_URL}, open it, and Claude Desktop replaces the extension.")
     elif mode == "uvx":
-        how = ("If the client's entry runs `uvx aivy-mcp@latest`, restarting the client is enough. If it still "
-               f"runs `uvx aivy-mcp` (older installs), run the installer again, which rewrites the entry: "
-               f"`{INSTALLER}`; then restart the client.")
+        how = (f"The client's entry pins its release: run the installer again, which moves the entry to {latest} "
+               f"and keeps the key: `{INSTALLER}`; then restart the client.")
     else:
         how = f"Update the package where it is installed (pip, pipx or uv), or run the installer again: `{INSTALLER}`."
     return (f"Update available: aivy-mcp {latest} is on PyPI; this server is {__version__}. {how} "

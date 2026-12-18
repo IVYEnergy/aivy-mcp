@@ -10,14 +10,17 @@ Clients and their files:
                   (%APPDATA%\\Claude\\claude_desktop_config.json on Windows)
   cursor          ~/.cursor/mcp.json
 
-Each entry runs `uvx aivy-mcp@latest` by the absolute path of uvx, because
-GUI apps start with a minimal PATH; `@latest` makes uv check PyPI at every
-start, so restarting the client is how a person updates. An entry that
-still runs plain `uvx aivy-mcp` (installs before 0.11.3, which uv keeps at
-the version it first resolved) is rewritten to @latest, its key kept.
-Other existing entries are left alone unless --force; every file is backed
-up before it is changed. No key is needed: the person signs up or signs in
-from the chat afterwards.
+Each entry runs `uvx aivy-mcp==<this version>` by the absolute path of uvx,
+because GUI apps start with a minimal PATH. The version is pinned on purpose:
+this server can control a battery, and an entry that followed `@latest`
+(installs 0.11.3 to 0.13.1) would run whatever PyPI served next, at every
+restart, with nobody choosing to. Updating is an act of the person's:
+rerunning the installer moves the entry to the release the installer is,
+its key kept, and the server says in the chat when a newer release exists.
+An entry that still runs plain `uvx aivy-mcp` (before 0.11.3) or `@latest`
+is rewritten the same way. Other existing entries are left alone unless
+--force; every file is backed up before it is changed. No key is needed: the
+person signs up or signs in from the chat afterwards.
 """
 
 from __future__ import annotations
@@ -33,8 +36,11 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
+from aivy_mcp import __version__
+
 SERVER_NAME = "aivy"
-PACKAGE = "aivy-mcp@latest"  # what uvx runs: refreshed from PyPI at every start
+PACKAGE = f"aivy-mcp=={__version__}"   # what uvx runs: this release, until the person updates
+_OURS = re.compile(r"^aivy-mcp(@latest|==[0-9A-Za-z.\-]+)?$")   # any spelling of our package
 CLIENTS = ("codex", "claude-code", "claude-desktop", "cursor")
 
 
@@ -62,9 +68,11 @@ def _server_json(uvx: str, key: str | None) -> dict:
 
 
 def _is_stale_uvx(entry: dict) -> bool:
-    """An entry we wrote before @latest: uvx with the bare package name."""
+    """An entry of ours on another release: uvx with the bare package name
+    (before 0.11.3), `@latest` (0.11.3 to 0.13.1) or an older pin."""
     args = entry.get("args") or []
-    return Path(str(entry.get("command", ""))).name.startswith("uvx") and args == ["aivy-mcp"]
+    return (Path(str(entry.get("command", ""))).name.startswith("uvx") and len(args) == 1
+            and bool(_OURS.match(str(args[0]))) and args[0] != PACKAGE)
 
 
 def _write_json_client(path: Path, uvx: str, key: str | None, force: bool) -> str:
@@ -81,7 +89,7 @@ def _write_json_client(path: Path, uvx: str, key: str | None, force: bool) -> st
         if not _is_stale_uvx(existing):
             return f"already configured: {path}"
         key = key or (existing.get("env") or {}).get("AIVY_API_KEY")
-        outcome = "updated to uvx aivy-mcp@latest"
+        outcome = f"updated to uvx {PACKAGE}"
     _backup(path)
     servers[SERVER_NAME] = _server_json(uvx, key)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -104,12 +112,13 @@ def setup_codex(uvx: str, key: str | None, force: bool, home: Path) -> str:
                 skip = False
             (ours if skip else out).append(line)
         if not force:
-            stale = any(re.match(r'\s*args\s*=\s*\[\s*"aivy-mcp"\s*\]', line) for line in ours)
+            spec = next((m.group(1) for m in (re.match(r'\s*args\s*=\s*\[\s*"([^"]*)"\s*\]', line) for line in ours) if m), None)
+            stale = spec is not None and _OURS.match(spec) and spec != PACKAGE
             if not stale:
                 return f"already configured: {path}"
             found = next((re.match(r'\s*AIVY_API_KEY\s*=\s*"([^"]*)"', line) for line in ours if "AIVY_API_KEY" in line), None)
             key = key or (found.group(1) if found else None)
-            outcome = "updated to uvx aivy-mcp@latest"
+            outcome = f"updated to uvx {PACKAGE}"
         out = [line for line in out if not line.startswith("# Aivy: solar + battery tools")]  # re-added below
         text = "\n".join(out).rstrip() + "\n"
     block = (f"\n# Aivy: solar + battery tools (sign up or sign in from the chat; no key needed)\n"
@@ -137,7 +146,7 @@ def setup_claude_code(uvx: str, key: str | None, force: bool, home: Path) -> str
                     return "already configured: claude mcp (user scope)"
                 found = re.search(r"AIVY_API_KEY=(\S+)", listed.stdout)  # keep a stored key through the rewrite
                 key = key or (found.group(1) if found else None)
-                force, outcome = True, "updated to uvx aivy-mcp@latest"
+                force, outcome = True, f"updated to uvx {PACKAGE}"
         if force:
             subprocess.run([claude, "mcp", "remove", "-s", "user", SERVER_NAME], capture_output=True, text=True, timeout=30)
         cmd = [claude, "mcp", "add", "-s", "user", SERVER_NAME]
@@ -203,8 +212,8 @@ def main(argv: list[str] | None = None) -> int:
     if configured:
         print("Restart " + ", ".join(configured) + " and say: sign me up to Aivy (or: sign in to my Aivy account).")
     if updated:
-        print("Restart " + ", ".join(updated) + ": the entry now runs uvx aivy-mcp@latest, so every restart picks up "
-              "the newest release.")
+        print("Restart " + ", ".join(updated) + f": the entry now runs uvx {PACKAGE}. It stays on this release until "
+              "you run the installer again; the server tells you in the chat when a newer one is out.")
     if not configured and not updated:
         print("Nothing new to configure. Keys are managed at https://bridge.ivyenergy.com.au/account")
     return 0

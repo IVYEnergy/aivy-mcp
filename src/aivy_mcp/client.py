@@ -38,7 +38,7 @@ VISITOR_NOTE = ("no key: these are the shared demo sites, readable by anyone; th
 
 # Brands the server connects without a key: the vendor's confirmation of the
 # device identifies the owner, and an account is made for them at the bind.
-KEYLESS_VENDORS = ("sungrow", "sigenergy", "solax")
+KEYLESS_VENDORS = ("sungrow", "sigenergy", "solax", "solax2")   # the server connects "solax" through solax2
 
 
 def credentials_path() -> Path:
@@ -245,13 +245,14 @@ class AivyClient:
 
     # ── control ──
     async def energy_mode(self, site_id: str) -> dict:
-        return await self._call("GET", f"/sites/{site_id}/energy-mode")
+        # keyless: a demo site answers with its defaults
+        return await self._call("GET", f"/sites/{site_id}/energy-mode", auth="optional")
 
     async def set_energy_mode(self, site_id: str, body: dict) -> dict:
         return await self._call("PUT", f"/sites/{site_id}/energy-mode", json=body)
 
     async def ai_plus(self, site_id: str) -> dict:
-        return await self._call("GET", f"/sites/{site_id}/ai-plus")
+        return await self._call("GET", f"/sites/{site_id}/ai-plus", auth="optional")
 
     async def patch_ai_plus(self, site_id: str, variant: str | None, settings: dict) -> dict:
         return await self._call("PATCH", f"/sites/{site_id}/ai-plus", json={"variant": variant, "settings": settings})
