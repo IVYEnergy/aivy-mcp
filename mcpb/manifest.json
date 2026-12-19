@@ -60,7 +60,7 @@
     },
     {
       "name": "get_curve",
-      "description": "Power and SOC history of a site: 5-minute points for one local day, or daily values over the last 7 or 30 days. Returns times (UTC), local_times, and series per channel (pv, load, battery, grid, soc)."
+      "description": "Power and SOC history of a site: 5-minute points for one local day, or daily values over the last 7 or 30 days. Returns times (UTC), local_times, and series per channel (pv, load, battery, grid, soc) "
     },
     {
       "name": "get_earnings",
